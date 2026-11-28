@@ -6,6 +6,7 @@ import { useEffect, Suspense } from 'react';
 import { Plus, Library, Sparkles, Settings } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import NeumorphicBottomNav from '@haveabreak/ui/components/NeumorphicBottomNav';
+import { usePathname } from '@/i18n/routing';
 
 export default function CardLayoutClient({
   children,
@@ -15,7 +16,9 @@ export default function CardLayoutClient({
   modals?: React.ReactNode;
 }) {
   const t = useTranslations();
+  const pathname = usePathname();
   const { isLoading, loadData } = useCardStore();
+  const isFeedRoot = pathname === '/card' || pathname === '/card/';
 
   useEffect(() => {
     loadData();
@@ -60,8 +63,8 @@ export default function CardLayoutClient({
   ];
 
   return (
-    <div className="bg-bg-base">
-      <main className="h-full max-w-7xl mx-auto px-4">
+    <div className={isFeedRoot ? 'bg-[#151922]' : 'bg-bg-base'}>
+      <main className={isFeedRoot ? 'h-full w-full' : 'h-full max-w-7xl mx-auto px-4'}>
         <Suspense fallback={null}>
           {children}
         </Suspense>
@@ -70,7 +73,10 @@ export default function CardLayoutClient({
         </AnimatePresence>
       </main>
 
-      <NeumorphicBottomNav items={navItems} />
+      <NeumorphicBottomNav
+        items={navItems}
+        variant={isFeedRoot ? 'spotlight' : 'neumorphic'}
+      />
     </div>
   );
 }

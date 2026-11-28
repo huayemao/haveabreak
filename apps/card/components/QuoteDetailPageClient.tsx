@@ -4,9 +4,11 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { usePathname } from 'i18n/routing';
 import { useCardStore, selectQuotesWithBooks } from '@haveabreak/card/store';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, ChevronUp, ChevronDown, Maximize2, Minimize2, Play, Pause } from 'lucide-react';
+import { X, ChevronUp, ChevronDown, Maximize2, Minimize2, Play, Pause, Lightbulb } from 'lucide-react';
 import { useEffect, useState, useRef, useCallback, Suspense } from 'react';
 import QuoteCard from './QuoteCard';
+import VolumetricSpotlight from './VolumetricSpotlight';
+import { useVibrantCoverPalette } from '@haveabreak/card/utils/coverPalette';
 import { useSwipeNavigation } from '@haveabreak/utils/hooks/useSwipeNavigation';
 import { useAutoPlay } from '@haveabreak/utils/hooks/useAutoPlay';
 
@@ -28,6 +30,7 @@ function FullscreenQuoteContent() {
 
   const initialIndex = bookQuotes.findIndex(q => q.id === quoteId);
   const [currentIndex, setCurrentIndex] = useState(initialIndex !== -1 ? initialIndex : 0);
+  const [isLampOn, setIsLampOn] = useState(true);
   const [showUI, setShowUI] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const uiTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -125,7 +128,13 @@ function FullscreenQuoteContent() {
     }
   };
 
-  if(!pathname.includes('/card/quotes/') || !quoteId) return null;
+  const currentQuote = bookQuotes[currentIndex] ?? initialQuote;
+  const activePalette = useVibrantCoverPalette(
+    currentQuote ? currentQuote.book.cover : undefined,
+    currentQuote ? `${currentQuote.book.id}-${currentQuote.book.title}` : 'default',
+  );
+
+  if (!pathname.includes('/card/quotes/') || !quoteId) return null;
 
   if (!initialQuote || bookQuotes.length === 0) {
     return (
@@ -133,14 +142,12 @@ function FullscreenQuoteContent() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 bg-bg-base flex items-center justify-center z-[100]"
+        className="fixed inset-0 bg-[#151922] flex items-center justify-center z-[100]"
       >
-        <p className="text-fg-muted">Quote not found</p>
+        <p className="text-white/60">Quote not found</p>
       </motion.div>
     );
   }
-
-  const currentQuote = bookQuotes[currentIndex];
 
   return (
     <motion.div
@@ -148,97 +155,68 @@ function FullscreenQuoteContent() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-bg-base z-[100] flex flex-col touch-none"
-      style={{paddingTop:'env(safe-area-inset-top)'}}
+      className="fixed inset-0 bg-[#151922] z-[100] flex flex-col touch-none"
+      style={{ paddingTop: 'env(safe-area-inset-top)' }}
     >
-      {/* Immersive Stage with Gaussian Recessed Wall-Wash Spotlight */}
-      <div aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(ellipse 58% 68% at 50% 34%, rgba(255,255,255,0.42) 0%, rgba(224,229,236,0) 56%, rgba(138,152,175,0.42) 100%)',
-          }}
-        />
-        <svg
-          viewBox="0 0 1000 800"
-          preserveAspectRatio="xMidYMin slice"
-          className="absolute top-0 left-1/2 -translate-x-1/2 w-[min(140vw,1200px)] h-[85dvh] opacity-95"
-        >
-          <defs>
-            <filter id="detail-spot-wide" x="-40%" y="-40%" width="180%" height="180%">
-              <feGaussianBlur stdDeviation="58" />
-            </filter>
-            <filter id="detail-spot-core" x="-40%" y="-40%" width="180%" height="180%">
-              <feGaussianBlur stdDeviation="32" />
-            </filter>
-            <linearGradient id="detail-beam-outer" x1="50%" y1="0%" x2="50%" y2="100%">
-              <stop offset="0%" stopColor="#FFFDF8" stopOpacity="0.92" />
-              <stop offset="38%" stopColor="#FFFDF7" stopOpacity="0.52" />
-              <stop offset="75%" stopColor="#FFFFFF" stopOpacity="0.14" />
-              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-            </linearGradient>
-            <linearGradient id="detail-beam-core" x1="50%" y1="0%" x2="50%" y2="100%">
-              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.98" />
-              <stop offset="32%" stopColor="#FFFEF9" stopOpacity="0.68" />
-              <stop offset="68%" stopColor="#FFFDF6" stopOpacity="0.18" />
-              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          <polygon
-            points="430,-90 570,-90 880,680 120,680"
-            fill="url(#detail-beam-outer)"
-            filter="url(#detail-spot-wide)"
-          />
-          <polygon
-            points="468,-90 532,-90 730,560 270,560"
-            fill="url(#detail-beam-core)"
-            filter="url(#detail-spot-core)"
-          />
-        </svg>
-      </div>
+      {/* 3D Pendant Spotlight + Volumetric Tyndall Rays & Floating Dust Motes */}
+      <VolumetricSpotlight
+        isOn={isLampOn}
+        accentGlow={activePalette.stageGlow}
+        trackKey={currentIndex}
+      />
 
       {/* Header */}
       <motion.div
         animate={{ y: showUI ? 0 : -100, opacity: showUI ? 1 : 0 }}
         transition={{ type: 'spring', damping: 20, stiffness: 100 }}
-        className="relative z-50 flex items-center justify-between p-6 sm:p-8"
+        className="relative z-40 flex items-center justify-between px-6 sm:px-8 pt-6 pb-2"
       >
         <div className="flex flex-col">
-          <span className="text-[10px] font-bold text-accent uppercase tracking-[0.2em] mb-1">
+          <span className="text-[10px] font-bold text-amber-200/80 uppercase tracking-[0.2em] mb-1">
             Book Collection
           </span>
-          <h2 className="text-lg font-bold text-fg-primary line-clamp-1 max-w-[200px] sm:max-w-md">
+          <h2 className="text-lg font-bold text-white/95 line-clamp-1 max-w-[180px] sm:max-w-md">
             {currentQuote.book.title}
           </h2>
         </div>
 
-        <div className="flex gap-3">
+        <div className="flex gap-2.5">
+          <button
+            onClick={() => setIsLampOn((v) => !v)}
+            className={`w-10 h-10 rounded-full border backdrop-blur-md flex items-center justify-center hover:scale-105 active:scale-95 transition-all cursor-pointer ${
+              isLampOn
+                ? 'bg-amber-400/20 border-amber-300/45 text-amber-200'
+                : 'bg-white/10 hover:bg-white/18 border-white/15 text-white/55'
+            }`}
+            title={isLampOn ? 'Turn off spotlight' : 'Turn on spotlight'}
+          >
+            <Lightbulb className="w-4 h-4" />
+          </button>
           <button
             onClick={() => toggleAutoPlay(containerRef)}
-            className="w-12 h-12 rounded-full neumorphic-button flex items-center justify-center hover:scale-110 active:scale-95 transition-all"
-            title={isAutoPlaying ? "Pause" : "Auto Play"}
+            className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 backdrop-blur-md text-white/90 flex items-center justify-center hover:scale-105 active:scale-95 transition-all cursor-pointer"
+            title={isAutoPlaying ? 'Pause' : 'Auto Play'}
           >
-            {isAutoPlaying ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5" />}
+            {isAutoPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
           </button>
           <button
             onClick={toggleFullscreen}
-            className="w-12 h-12 rounded-full neumorphic-button flex items-center justify-center hover:scale-110 active:scale-95 transition-all"
+            className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 backdrop-blur-md text-white/90 flex items-center justify-center hover:scale-105 active:scale-95 transition-all cursor-pointer"
             title="Toggle Fullscreen"
           >
-            {isFullscreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
+            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </button>
           <button
             onClick={handleClose}
-            className="w-12 h-12 rounded-full neumorphic-button flex items-center justify-center hover:scale-110 active:scale-95 transition-all"
+            className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 backdrop-blur-md text-white/90 flex items-center justify-center hover:scale-105 active:scale-95 transition-all cursor-pointer"
           >
-            <X className="w-6 h-6" />
+            <X className="w-5 h-5" />
           </button>
         </div>
       </motion.div>
 
       {/* Content Area */}
-      <div className="flex-1 relative flex items-center justify-center p-4 sm:p-6 overflow-hidden">
+      <div className="flex-1 relative z-10 flex items-center justify-center p-4 sm:p-6 overflow-hidden">
         <AnimatePresence mode="wait">
           <motion.div
             key={currentQuote.id}
@@ -253,10 +231,11 @@ function FullscreenQuoteContent() {
             }}
             className="w-full max-w-2xl h-full flex items-center justify-center"
           >
-            <div className="w-full h-full flex flex-col  justify-center">
+            <div className="w-full h-full flex flex-col justify-center">
               <QuoteCard
                 card={currentQuote}
                 isActive={true}
+                isLampOn={isLampOn}
                 isFullscreen={true}
                 onEdit={handleEditQuote}
                 onDelete={handleDeleteQuote}
@@ -270,18 +249,19 @@ function FullscreenQuoteContent() {
       <motion.div
         animate={{ y: showUI ? 0 : 100, opacity: showUI ? 1 : 0 }}
         transition={{ type: 'spring', damping: 20, stiffness: 100 }}
-        className="relative z-50 p-4 sm:p-8 flex flex-col items-center"
+        className="relative z-40 p-4 sm:p-8 flex flex-col items-center"
       >
         <div className="flex gap-1.5 mb-2">
           {bookQuotes.map((_, index) => (
             <div
               key={index}
-              className={`h-1 rounded-full transition-all duration-300 ${index === currentIndex ? 'w-6 bg-accent' : 'w-1.5 bg-fg-muted/20'
-                }`}
+              className={`h-1 rounded-full transition-all duration-300 ${
+                index === currentIndex ? 'w-6 bg-amber-300' : 'w-1.5 bg-white/25'
+              }`}
             />
           ))}
         </div>
-        <span className="text-[10px] font-bold text-fg-muted uppercase tracking-widest">
+        <span className="text-[10px] font-bold text-white/55 uppercase tracking-widest">
           {currentIndex + 1} / {bookQuotes.length}
         </span>
       </motion.div>

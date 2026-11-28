@@ -19,6 +19,7 @@ import BookCover from './BookCover';
 interface QuoteCardProps {
   card: QuoteWithBook;
   isActive?: boolean;
+  isLampOn?: boolean;
   onEdit?: (id: string) => void;
   onDelete?: (id: string) => void;
   isFullscreen?: boolean;
@@ -29,6 +30,7 @@ interface QuoteCardProps {
 export default function QuoteCard({
   card,
   isActive = true,
+  isLampOn = true,
   onEdit,
   onDelete,
   isFullscreen = false,
@@ -40,6 +42,7 @@ export default function QuoteCard({
   const t = useTranslations();
 
   const palette = useVibrantCoverPalette(book.cover, `${book.id}-${book.title}`);
+  const isIlluminated = isActive && isLampOn;
 
   const handleEdit = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -64,36 +67,38 @@ export default function QuoteCard({
       className={`${
         fillContainer
           ? 'w-full h-full'
-          : `w-full max-w-lg md:max-w-xl lg:max-w-2xl mx-auto shadow-[0_28px_56px_-14px_rgba(25,35,52,0.38)] ${
+          : `w-full max-w-lg md:max-w-xl lg:max-w-2xl mx-auto shadow-[0_28px_60px_-12px_rgba(0,0,0,0.65)] ${
               isFullscreen
                 ? 'h-full min-h-0 max-h-[68vh] md:max-h-[72vh]'
                 : 'max-h-[56vh] md:max-h-[60vh]'
-            } ${onClick ? 'hover:scale-[1.015] transition-transform duration-300' : ''}`
-      } relative isolate flex flex-col p-5 sm:p-8 md:p-9 rounded-[28px] sm:rounded-[32px] text-white overflow-hidden select-none transition-[background] duration-500 ${
+            } ${onClick ? 'hover:scale-[1.015]' : ''}`
+      } ${
+        isIlluminated ? 'brightness-100 saturate-100' : 'brightness-[0.68] saturate-[0.88]'
+      } relative isolate flex flex-col p-5 sm:p-8 md:p-9 rounded-[28px] sm:rounded-[32px] text-white overflow-hidden select-none transition-[background,filter,transform] duration-500 ${
         onClick ? 'cursor-pointer' : ''
       }`}
     >
-      {/* Top Crown Illumination Where the External Ceiling Wash Light Lands */}
+      {/* Top Crown Illumination Where the Overhead Spotlight Beam Hits the Card */}
       <div
         aria-hidden="true"
         className="absolute inset-0 z-[1] pointer-events-none overflow-hidden"
       >
-        {isActive ? (
-          <>
-            <div
-              className="absolute inset-0 transition-opacity duration-500"
-              style={{
-                background:
-                  'radial-gradient(ellipse 92% 56% at 50% -16%, rgba(255, 254, 248, 0.28) 0%, rgba(255, 252, 240, 0.09) 46%, rgba(255, 255, 255, 0) 78%)',
-              }}
-            />
-            <div className="absolute top-0 left-[10%] right-[10%] h-px bg-gradient-to-r from-transparent via-white/50 to-transparent" />
-          </>
-        ) : (
-          <div className="absolute inset-0 bg-black/10 transition-opacity duration-500" />
-        )}
+        <div
+          className={`absolute inset-0 transition-opacity duration-500 ${
+            isIlluminated ? 'opacity-100' : 'opacity-0'
+          }`}
+          style={{
+            background:
+              'radial-gradient(ellipse 88% 54% at 50% -12%, rgba(255, 248, 220, 0.34) 0%, rgba(255, 244, 205, 0.11) 46%, rgba(255, 255, 255, 0) 78%)',
+          }}
+        />
+        <div
+          className={`absolute top-0 left-[8%] right-[8%] h-[1.5px] bg-gradient-to-r from-transparent via-amber-100/80 to-transparent transition-opacity duration-500 ${
+            isIlluminated ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
 
-        <div className="absolute inset-0 rounded-[28px] sm:rounded-[32px] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]" />
+        <div className="absolute inset-0 rounded-[28px] sm:rounded-[32px] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]" />
       </div>
 
       {/* Book Info Header */}

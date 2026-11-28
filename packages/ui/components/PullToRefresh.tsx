@@ -19,6 +19,7 @@ export interface PullToRefreshProps {
         triggerRefresh: () => Promise<void>;
       }) => React.ReactNode);
   className?: string;
+  indicatorClassName?: string;
   threshold?: number;
   indicatorMaxHeight?: number;
   disabled?: boolean;
@@ -33,6 +34,7 @@ const PullToRefresh = forwardRef<PullToRefreshHandle, PullToRefreshProps>(
       onRefresh,
       children,
       className = "",
+      indicatorClassName = "text-fg-muted",
       threshold = 72,
       indicatorMaxHeight = 60,
       disabled = false,
@@ -79,7 +81,7 @@ const PullToRefresh = forwardRef<PullToRefreshHandle, PullToRefreshProps>(
         className={`touch-none select-none overscroll-none ${className}`}
       >
         <div
-          className={`flex flex-col items-center justify-center text-xs text-fg-muted overflow-hidden shrink-0 pointer-events-none ${
+          className={`flex flex-col items-center justify-center text-xs overflow-hidden shrink-0 pointer-events-none ${indicatorClassName} ${
             isVisible ? "mb-3" : ""
           }`}
           style={{

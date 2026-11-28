@@ -5,6 +5,7 @@ import { useCardStore, selectQuotesWithBooks } from '@haveabreak/card/store';
 import { QuoteWithBook } from '@haveabreak/card/types';
 import { useVibrantCoverPalette } from '@haveabreak/card/utils/coverPalette';
 import QuoteCard from './QuoteCard';
+import VolumetricSpotlight from './VolumetricSpotlight';
 import { motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import {
@@ -16,6 +17,7 @@ import {
   Maximize2,
   Minimize2,
   RefreshCw,
+  Lightbulb,
 } from 'lucide-react';
 import { Link, useRouter } from '@/i18n/routing';
 import { cn, isTauriBuild } from '@/lib/utils';
@@ -33,75 +35,6 @@ function shuffleQuotes(list: QuoteWithBook[]): QuoteWithBook[] {
   return arr;
 }
 
-/**
- * Realistic Recessed Gallery Wall-Wash Spotlight:
- * Uses true 2D SVG <feGaussianBlur> from an off-screen overhead origin (zero hard clip-path lines,
- * zero cartoon lamp pill, zero milky haze washing out the book cover).
- */
-function StageOverheadSpotlight({ activeQuote }: { activeQuote?: QuoteWithBook }) {
-  const palette = useVibrantCoverPalette(
-    activeQuote?.book.cover,
-    activeQuote ? `${activeQuote.book.id}-${activeQuote.book.title}` : 'default',
-  );
-
-  return (
-    <div aria-hidden="true" className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-      {/* Gallery Wall Peripheral Falloff: upper/outer room gently shaded so overhead wash light feels luminous */}
-      <div
-        className="absolute inset-0 transition-all duration-700"
-        style={{
-          background: `
-            radial-gradient(ellipse 58% 68% at 50% 34%, rgba(255,255,255,0.42) 0%, rgba(224,229,236,0) 56%, rgba(138,152,175,0.42) 100%),
-            radial-gradient(ellipse 46% 40% at 50% 52%, ${palette.stageGlow} 0%, transparent 72%)
-          `,
-        }}
-      />
-
-      {/* True Gaussian Volumetric Overhead Beam originating above the top edge */}
-      <svg
-        viewBox="0 0 1000 800"
-        preserveAspectRatio="xMidYMin slice"
-        className="absolute top-0 left-1/2 -translate-x-1/2 w-[min(140vw,1200px)] h-[85dvh] opacity-95"
-      >
-        <defs>
-          <filter id="card-spot-wide" x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="58" />
-          </filter>
-          <filter id="card-spot-core" x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="32" />
-          </filter>
-          <linearGradient id="card-beam-outer" x1="50%" y1="0%" x2="50%" y2="100%">
-            <stop offset="0%" stopColor="#FFFDF8" stopOpacity="0.92" />
-            <stop offset="38%" stopColor="#FFFDF7" stopOpacity="0.52" />
-            <stop offset="75%" stopColor="#FFFFFF" stopOpacity="0.14" />
-            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id="card-beam-core" x1="50%" y1="0%" x2="50%" y2="100%">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.98" />
-            <stop offset="32%" stopColor="#FFFEF9" stopOpacity="0.68" />
-            <stop offset="68%" stopColor="#FFFDF6" stopOpacity="0.18" />
-            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-
-        {/* Wide soft atmospheric penumbra cone */}
-        <polygon
-          points="430,-90 570,-90 880,680 120,680"
-          fill="url(#card-beam-outer)"
-          filter="url(#card-spot-wide)"
-        />
-
-        {/* Focused central wash core */}
-        <polygon
-          points="468,-90 532,-90 730,560 270,560"
-          fill="url(#card-beam-core)"
-          filter="url(#card-spot-core)"
-        />
-      </svg>
-    </div>
-  );
-}
-
 export default function CardPageClient() {
   const { books, quotes, deleteQuote, settings } = useCardStore();
   const router = useRouter();
@@ -109,6 +42,7 @@ export default function CardPageClient() {
   const stackRef = useRef<StackCardHandle>(null);
 
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isLampOn, setIsLampOn] = useState(true);
   const [showUI, setShowUI] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [refreshSeed, setRefreshSeed] = useState(0);
@@ -127,6 +61,10 @@ export default function CardPageClient() {
   }, [quotesWithBooks, refreshSeed]);
 
   const activeQuote = deckQuotes[activeIndex] ?? deckQuotes[0];
+  const activePalette = useVibrantCoverPalette(
+    activeQuote?.book.cover,
+    activeQuote ? `${activeQuote.book.id}-${activeQuote.book.title}` : 'default',
+  );
 
   const handleNext = useCallback(() => {
     stackRef.current?.next();
@@ -214,17 +152,18 @@ export default function CardPageClient() {
 
   if (deckQuotes.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh]">
-        <div className="p-12 rounded-[32px] bg-bg-base shadow-extruded text-center max-w-md">
-          <Sparkles className="w-12 h-12 text-primary mx-auto mb-4 opacity-50" />
-          <p className="text-fg-muted mb-8">
+      <div className="relative flex flex-col items-center justify-center min-h-[calc(100dvh-env(safe-area-inset-top))] px-4">
+        <VolumetricSpotlight isOn={isLampOn} />
+        <div className="relative z-10 p-12 rounded-[32px] bg-white/8 backdrop-blur-xl border border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.5)] text-center max-w-md">
+          <Sparkles className="w-12 h-12 text-amber-200 mx-auto mb-4 opacity-80" />
+          <p className="text-white/75 mb-8">
             {t('card.noQuotesInFeed', {
               defaultValue: 'No sentences in your feed. Add some books and quotes first!',
             })}
           </p>
           <Link
             href="/card/add-book"
-            className="neumorphic-button-primary px-8 py-3 rounded-2xl flex items-center gap-2 mx-auto font-bold"
+            className="bg-amber-400/90 hover:bg-amber-300 text-[#1A1610] px-8 py-3 rounded-2xl inline-flex items-center gap-2 font-bold transition-all"
           >
             <Plus className="w-5 h-5" />
             {t('card.getStarted', { defaultValue: 'Get Started' })}
@@ -237,40 +176,45 @@ export default function CardPageClient() {
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-[calc(100dvh-env(safe-area-inset-top))] bg-bg-base transition-colors duration-500 overflow-hidden"
+      className="relative w-full h-[calc(100dvh-env(safe-area-inset-top))] bg-[#151922] overflow-hidden"
     >
       <InstallPrompt appId="card" />
 
-      {/* External Overhead Spotlight shining from ABOVE down onto the center card */}
-      <StageOverheadSpotlight activeQuote={activeQuote} />
+      {/* 3D Pendant Spotlight Fixture + 60fps Volumetric Tyndall Light Rays & Floating Dust Motes */}
+      <VolumetricSpotlight
+        isOn={isLampOn}
+        accentGlow={activePalette.stageGlow}
+        trackKey={`${refreshSeed}-${activeIndex}`}
+      />
 
       <PullToRefresh
         onRefresh={handleShuffleDeck}
         disabled={deckQuotes.length <= 1}
-        className="relative z-10 w-full h-full pb-24 md:pb-28 pt-5 flex flex-col justify-center items-center gap-5 sm:gap-7 overflow-hidden"
+        indicatorClassName="text-amber-100/75"
+        className="relative z-10 w-full h-full pb-24 md:pb-28 pt-14 sm:pt-16 flex flex-col justify-center items-center gap-4 sm:gap-6 overflow-hidden"
       >
         {({ isRefreshing, triggerRefresh }) => (
           <>
             <motion.div
-              animate={{ y: showUI ? 0 : -80, opacity: showUI ? 1 : 0 }}
-              className="text-center shrink-0 px-4 relative z-20"
+              animate={{
+                y: showUI ? 0 : -80,
+                opacity: showUI ? (isLampOn ? 1 : 0.45) : 0,
+              }}
+              className="text-center shrink-0 px-4 relative z-20 transition-opacity duration-500"
             >
               {!isTauriBuild && (
-                <>
-                  <h1 className="text-2xl font-bold text-fg-primary font-title">
-                    {t('card.pageTitle')}
-                  </h1>
-                  <p className="text-sm text-fg-muted mt-1">{t('card.pageSubtitle')}</p>
-                </>
+                <h1 className="text-xl sm:text-2xl font-bold text-amber-50/95 font-title tracking-wide drop-shadow-[0_2px_10px_rgba(255,235,180,0.2)]">
+                  {t('card.pageTitle')}
+                </h1>
               )}
-              <div className="flex items-center justify-center gap-2 mt-2.5">
-                <span className="text-xs sm:text-sm text-fg-muted flex items-center gap-1">
-                  <Library className="w-3.5 h-3.5 inline" />
+              <div className="flex items-center justify-center gap-2.5 mt-1.5">
+                <span className="text-xs text-white/60 flex items-center gap-1">
+                  <Library className="w-3.5 h-3.5 inline text-amber-200/70" />
                   {books.length} {t('card.books', { defaultValue: 'books' })}
                 </span>
-                <span className="text-fg-muted/30">|</span>
-                <span className="text-xs sm:text-sm text-fg-muted flex items-center gap-1">
-                  <Sparkles className="w-3.5 h-3.5 inline" />
+                <span className="text-white/20">|</span>
+                <span className="text-xs text-white/60 flex items-center gap-1">
+                  <Sparkles className="w-3.5 h-3.5 inline text-amber-200/70" />
                   {quotes.length} {t('card.quotes', { defaultValue: 'quotes' })}
                 </span>
               </div>
@@ -282,8 +226,9 @@ export default function CardPageClient() {
               getItemKey={getQuoteKey}
               resetKey={`deck-${refreshSeed}`}
               onActiveIndexChange={setActiveIndex}
+              controlsVariant="dark"
               swiperClassName="w-[min(72vw,330px)] h-[min(46dvh,370px)] sm:w-[min(64vw,490px)] sm:h-[min(48dvh,390px)] md:w-[min(56vw,590px)] md:h-[min(50dvh,410px)]"
-              slideClassName="rounded-[28px] sm:rounded-[32px] overflow-hidden shadow-[0_24px_48px_-12px_rgba(30,41,59,0.32),0_6px_16px_rgba(30,41,59,0.14)] bg-transparent"
+              slideClassName="rounded-[28px] sm:rounded-[32px] overflow-hidden shadow-[0_28px_60px_-12px_rgba(0,0,0,0.68),0_8px_20px_rgba(0,0,0,0.35)] bg-transparent"
               controlsClassName={cn(
                 'transition-all duration-300',
                 showUI ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6 pointer-events-none',
@@ -292,14 +237,29 @@ export default function CardPageClient() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    onClick={() => setIsLampOn((v) => !v)}
+                    aria-label={isLampOn ? 'Turn off spotlight' : 'Turn on spotlight'}
+                    title={isLampOn ? 'Turn off spotlight' : 'Turn on spotlight'}
+                    className={cn(
+                      'w-9 h-9 rounded-full border flex items-center justify-center transition-all active:scale-95 cursor-pointer backdrop-blur-md',
+                      isLampOn
+                        ? 'bg-amber-400/20 border-amber-300/45 text-amber-200 shadow-[0_0_14px_rgba(251,191,36,0.25)]'
+                        : 'bg-white/10 hover:bg-white/18 border-white/15 text-white/50 shadow-[0_6px_16px_rgba(0,0,0,0.35)]',
+                    )}
+                  >
+                    <Lightbulb className="w-3.5 h-3.5" />
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => toggleAutoPlay(containerRef)}
                     aria-label={isAutoPlaying ? 'Pause' : 'Auto Play'}
                     title={isAutoPlaying ? 'Pause' : 'Auto Play'}
                     className={cn(
-                      'w-9 h-9 rounded-full border border-white/20 flex items-center justify-center transition-all active:scale-95 cursor-pointer',
+                      'w-9 h-9 rounded-full border flex items-center justify-center transition-all active:scale-95 cursor-pointer backdrop-blur-md',
                       isAutoPlaying
-                        ? 'bg-accent text-white shadow-extruded-sm'
-                        : 'bg-muted/40 hover:bg-muted/70 shadow-extruded-sm active:shadow-inset text-fg-muted hover:text-fg-primary',
+                        ? 'bg-amber-400/90 border-amber-300/60 text-[#1A1610] shadow-[0_4px_16px_rgba(251,191,36,0.4)]'
+                        : 'bg-white/10 hover:bg-white/18 border-white/15 text-white/85 shadow-[0_6px_16px_rgba(0,0,0,0.35)]',
                     )}
                   >
                     {isAutoPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
@@ -311,11 +271,11 @@ export default function CardPageClient() {
                     disabled={isRefreshing || deckQuotes.length <= 1}
                     aria-label="Shuffle"
                     title="Shuffle"
-                    className="group w-9 h-9 rounded-full bg-muted/40 hover:bg-muted/70 shadow-extruded-sm active:shadow-inset border border-white/20 flex items-center justify-center text-fg-muted hover:text-fg-primary transition-all active:scale-95 disabled:opacity-40 cursor-pointer"
+                    className="group w-9 h-9 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 shadow-[0_6px_16px_rgba(0,0,0,0.35)] backdrop-blur-md flex items-center justify-center text-white/85 hover:text-white transition-all active:scale-95 disabled:opacity-40 cursor-pointer"
                   >
                     <RefreshCw
                       className={`w-3.5 h-3.5 transition-transform duration-500 ${
-                        isRefreshing ? 'animate-spin' : 'group-hover:rotate-180'
+                        isRefreshing ? 'animate-spin text-amber-200' : 'group-hover:rotate-180'
                       }`}
                     />
                   </button>
@@ -326,10 +286,10 @@ export default function CardPageClient() {
                     aria-label="Toggle Fullscreen"
                     title="Toggle Fullscreen"
                     className={cn(
-                      'w-9 h-9 rounded-full border border-white/20 flex items-center justify-center transition-all active:scale-95 cursor-pointer',
+                      'w-9 h-9 rounded-full border flex items-center justify-center transition-all active:scale-95 cursor-pointer backdrop-blur-md',
                       isFullscreen
-                        ? 'bg-accent text-white shadow-extruded-sm'
-                        : 'bg-muted/40 hover:bg-muted/70 shadow-extruded-sm active:shadow-inset text-fg-muted hover:text-fg-primary',
+                        ? 'bg-amber-400/90 border-amber-300/60 text-[#1A1610] shadow-[0_4px_16px_rgba(251,191,36,0.4)]'
+                        : 'bg-white/10 hover:bg-white/18 border-white/15 text-white/85 shadow-[0_6px_16px_rgba(0,0,0,0.35)]',
                     )}
                   >
                     {isFullscreen ? (
@@ -344,6 +304,7 @@ export default function CardPageClient() {
                 <QuoteCard
                   card={quote}
                   isActive={isFront}
+                  isLampOn={isLampOn}
                   fillContainer
                   onEdit={handleEditQuote}
                   onDelete={handleDeleteQuote}

@@ -47,6 +47,7 @@ export interface StackCardProps<T> {
   swiperClassName?: string;
   slideClassName?: string;
   showControls?: boolean;
+  controlsVariant?: "light" | "dark";
   controlsClassName?: string;
   prevLabel?: string;
   nextLabel?: string;
@@ -140,6 +141,7 @@ function StackCardInner<T>(
     swiperClassName = "",
     slideClassName = "",
     showControls = true,
+    controlsVariant = "light",
     controlsClassName = "",
     prevLabel = "Previous",
     nextLabel = "Next",
@@ -384,13 +386,25 @@ function StackCardInner<T>(
             disabled={items.length <= 1}
             aria-label={prevLabel}
             title={prevLabel}
-            className="w-9 h-9 rounded-full bg-muted/40 hover:bg-muted/70 shadow-extruded-sm active:shadow-inset border border-white/20 flex items-center justify-center text-fg-primary transition-all active:scale-95 disabled:opacity-30 cursor-pointer"
+            className={`w-9 h-9 rounded-full flex items-center justify-center transition-all active:scale-95 disabled:opacity-30 cursor-pointer ${
+              controlsVariant === "dark"
+                ? "bg-white/10 hover:bg-white/18 border border-white/15 text-white/90 shadow-[0_6px_16px_rgba(0,0,0,0.35)] backdrop-blur-md"
+                : "bg-muted/40 hover:bg-muted/70 shadow-extruded-sm active:shadow-inset border border-white/20 text-fg-primary"
+            }`}
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
 
-          <div className="min-w-[72px] text-center font-mono text-xs tracking-[0.2em] text-fg-muted">
-            <span className="text-fg-primary font-semibold">
+          <div
+            className={`min-w-[72px] text-center font-mono text-xs tracking-[0.2em] ${
+              controlsVariant === "dark" ? "text-white/55" : "text-fg-muted"
+            }`}
+          >
+            <span
+              className={`font-semibold ${
+                controlsVariant === "dark" ? "text-white/95" : "text-fg-primary"
+              }`}
+            >
               {String(realActiveIndex + 1).padStart(
                 Math.max(2, String(items.length).length),
                 "0",
@@ -411,14 +425,22 @@ function StackCardInner<T>(
             disabled={items.length <= 1}
             aria-label={nextLabel}
             title={nextLabel}
-            className="w-9 h-9 rounded-full bg-muted/40 hover:bg-muted/70 shadow-extruded-sm active:shadow-inset border border-white/20 flex items-center justify-center text-fg-primary transition-all active:scale-95 disabled:opacity-30 cursor-pointer"
+            className={`w-9 h-9 rounded-full flex items-center justify-center transition-all active:scale-95 disabled:opacity-30 cursor-pointer ${
+              controlsVariant === "dark"
+                ? "bg-white/10 hover:bg-white/18 border border-white/15 text-white/90 shadow-[0_6px_16px_rgba(0,0,0,0.35)] backdrop-blur-md"
+                : "bg-muted/40 hover:bg-muted/70 shadow-extruded-sm active:shadow-inset border border-white/20 text-fg-primary"
+            }`}
           >
             <ChevronRight className="w-4 h-4" />
           </button>
 
           {extraControls && (
             <>
-              <div className="w-px h-4 bg-fg-muted/20 mx-0.5" />
+              <div
+                className={`w-px h-4 mx-0.5 ${
+                  controlsVariant === "dark" ? "bg-white/20" : "bg-fg-muted/20"
+                }`}
+              />
               {extraControls}
             </>
           )}
