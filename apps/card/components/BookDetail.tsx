@@ -21,6 +21,7 @@ import {
 } from '@haveabreak/ui/components/ui/context-menu';
 import { Quote as QuoteType } from '@haveabreak/card/types';
 import QuoteMetadata from './QuoteMetadata';
+import BookCover from './BookCover';
 
 interface BookDetailProps {
   onAddQuote: () => void;
@@ -88,9 +89,13 @@ export default function BookDetail({ onAddQuote, onEditQuote, onDeleteQuote, onQ
       </button>
 
       <div className="flex flex-col md:flex-row gap-8 mb-12">
-        <div className="w-48 h-64 flex-shrink-0 rounded-[24px] overflow-hidden shadow-extruded mx-auto md:mx-0">
-          <img src={book.cover} alt={book.title} className="w-full h-full object-cover" />
-        </div>
+        <BookCover
+          src={book.cover}
+          alt={book.title}
+          roundedClassName="rounded-[24px]"
+          rectShadowClassName="shadow-extruded"
+          className="w-48 h-64 flex-shrink-0 mx-auto md:mx-0"
+        />
         <div className="flex-1 text-center md:text-left flex flex-col justify-center">
           <h2 className="text-4xl font-bold text-fg-primary font-display mb-2">{book.title}</h2>
           <p className="text-lg text-fg-muted mb-4">{book.author} {book.translator ? ` / ${book.translator} 译` : ''}</p>

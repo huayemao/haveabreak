@@ -1,6 +1,8 @@
 'use client';
 
+import React from 'react';
 import { QuoteWithBook } from '@haveabreak/card/types';
+import { useVibrantCoverPalette } from '@haveabreak/card/utils/coverPalette';
 import { useRouter } from '@/i18n/routing';
 import { useTranslations } from 'next-intl';
 import {
@@ -12,6 +14,7 @@ import {
 } from '@haveabreak/ui/components/ui/context-menu';
 import { Edit3, Trash2, Quote } from 'lucide-react';
 import QuoteMetadata from './QuoteMetadata';
+import BookCover from './BookCover';
 
 interface QuoteCardProps {
   card: QuoteWithBook;
@@ -36,6 +39,8 @@ export default function QuoteCard({
   const router = useRouter();
   const t = useTranslations();
 
+  const palette = useVibrantCoverPalette(book.cover, `${book.id}-${book.title}`);
+
   const handleEdit = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (onEdit && card.id) {
@@ -52,49 +57,79 @@ export default function QuoteCard({
 
   const cardBody = (
     <div
+      onClick={onClick}
+      style={{
+        background: `linear-gradient(180deg, ${palette.highlight} 0%, ${palette.primary} 48%, ${palette.secondary} 100%)`,
+      }}
       className={`${
         fillContainer
           ? 'w-full h-full'
-          : `w-full max-w-lg md:max-w-xl lg:max-w-2xl mx-auto shadow-extruded ${
+          : `w-full max-w-lg md:max-w-xl lg:max-w-2xl mx-auto shadow-[0_28px_56px_-14px_rgba(25,35,52,0.38)] ${
               isFullscreen
-                ? 'h-full min-h-0 max-h-[68vh] md:max-h-[70vh]'
+                ? 'h-full min-h-0 max-h-[68vh] md:max-h-[72vh]'
                 : 'max-h-[56vh] md:max-h-[60vh]'
-            } ${onClick ? 'hover:scale-[1.02] transition-transform duration-300' : ''}`
-      } relative flex flex-col p-5 sm:p-9 rounded-[28px] sm:rounded-[32px] bg-bg-base overflow-hidden select-none ${
+            } ${onClick ? 'hover:scale-[1.015] transition-transform duration-300' : ''}`
+      } relative isolate flex flex-col p-5 sm:p-8 md:p-9 rounded-[28px] sm:rounded-[32px] text-white overflow-hidden select-none transition-[background] duration-500 ${
         onClick ? 'cursor-pointer' : ''
       }`}
-      onClick={onClick}
     >
-      {/* Decorative Circles */}
-      <div className="absolute top-[-5%] right-[-5%] w-48 h-48 rounded-full bg-bg-base shadow-inset opacity-30 pointer-events-none" />
-      <div className="absolute bottom-[-10%] left-[-10%] w-64 h-64 rounded-full bg-bg-base shadow-extruded-sm opacity-20 pointer-events-none" />
+      {/* Top Crown Illumination Where the External Ceiling Wash Light Lands */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 z-[1] pointer-events-none overflow-hidden"
+      >
+        {isActive ? (
+          <>
+            <div
+              className="absolute inset-0 transition-opacity duration-500"
+              style={{
+                background:
+                  'radial-gradient(ellipse 92% 56% at 50% -16%, rgba(255, 254, 248, 0.28) 0%, rgba(255, 252, 240, 0.09) 46%, rgba(255, 255, 255, 0) 78%)',
+              }}
+            />
+            <div className="absolute top-0 left-[10%] right-[10%] h-px bg-gradient-to-r from-transparent via-white/50 to-transparent" />
+          </>
+        ) : (
+          <div className="absolute inset-0 bg-black/10 transition-opacity duration-500" />
+        )}
 
-      {/* Book Info Header - Clickable */}
+        <div className="absolute inset-0 rounded-[28px] sm:rounded-[32px] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]" />
+      </div>
+
+      {/* Book Info Header */}
       <div
         onClick={(e) => {
           e.stopPropagation();
           router.push(`/card/library/detail?bookId=${book.id}`);
         }}
-        className="relative z-10 flex gap-4 mb-4 cursor-pointer group hover:scale-[1.02] transition-transform duration-300 shrink-0"
+        className="relative z-10 flex items-center gap-4 pb-4 mb-4 border-b border-white/14 cursor-pointer group shrink-0"
       >
-        <div className="relative w-16 h-24 sm:w-20 sm:h-28 flex-shrink-0 rounded-xl overflow-hidden shadow-extruded-sm">
-          <img
-            src={book.cover}
-            alt={book.title}
-            draggable={false}
-            className="w-full h-full object-cover"
-          />
-        </div>
-        <div className="flex flex-col justify-center min-w-0">
-          <h3 className="text-lg sm:text-xl font-bold text-fg-primary leading-tight mb-1 font-display group-hover:text-accent transition-colors line-clamp-2">
+        <BookCover
+          src={book.cover}
+          alt={book.title}
+          className="w-16 h-24 sm:w-[76px] sm:h-[108px] flex-shrink-0 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-[1.03]"
+        />
+
+        <div className="flex flex-col justify-center min-w-0 flex-1">
+          <h3 className="text-lg sm:text-xl font-bold text-white leading-snug mb-1 font-title tracking-wide group-hover:opacity-90 transition-opacity line-clamp-2">
             {book.title}
           </h3>
-          <p className="text-xs sm:text-sm text-fg-muted font-medium truncate">
-            {book.author}{t('card.authorSuffix')}{book.translator ? `${t('card.translatorPrefix')}${book.translator}${t('card.translatorSuffix')}` : ''}
+          <p className="text-xs sm:text-sm text-white/75 font-normal truncate">
+            {book.author}
+            {t('card.authorSuffix')}
+            {book.translator
+              ? `${t('card.translatorPrefix')}${book.translator}${t('card.translatorSuffix')}`
+              : ''}
           </p>
           {book.publisher && (
-            <div className="mt-2 flex gap-2">
-              <span className="text-[10px] px-2 py-0.5 rounded-full shadow-inset-sm bg-bg-base/50 text-fg-muted uppercase tracking-wider font-bold truncate">
+            <div className="mt-2.5 flex">
+              <span
+                style={{
+                  backgroundColor: palette.badgeBg,
+                  color: palette.badgeText,
+                }}
+                className="text-[10px] px-2.5 py-0.5 rounded-md bg-white/20 text-white/95 border border-white/20 backdrop-blur-xs font-semibold tracking-wider truncate max-w-full"
+              >
                 {book.publisher}
               </span>
             </div>
@@ -102,30 +137,38 @@ export default function QuoteCard({
         </div>
       </div>
 
-      {/* Quote Content */}
+      {/* Quote Body */}
       <div className="relative z-10 flex-1 flex flex-col justify-center overflow-hidden min-h-0">
         {(chapter || page) && (
-          <QuoteMetadata chapter={chapter} page={page} className="mb-3 shrink-0" />
+          <QuoteMetadata
+            chapter={chapter}
+            page={page}
+            variant="spotlight"
+            accentColor={palette.accentSoft}
+            className="mb-3 shrink-0"
+          />
         )}
 
         <div
           className={`relative ${
             isFullscreen
-              ? 'overflow-y-auto custom-scrollbar max-h-[50vh] sm:max-h-[55vh]'
+              ? 'overflow-y-auto custom-scrollbar pr-1 max-h-[50vh] sm:max-h-[55vh]'
               : 'line-clamp-6 sm:line-clamp-7'
           }`}
         >
-          <span className="absolute top-0 left-0 w-7 h-7 sm:w-8 sm:h-8">
-            <Quote className="text-accent/60 rotate-180 w-5 h-5 sm:w-6 sm:h-6" />
+          <span className="absolute top-1 left-0 w-7 h-7 sm:w-8 sm:h-8 pointer-events-none">
+            <Quote
+              fill="currentColor"
+              strokeWidth={0}
+              style={{ color: palette.accentSoft }}
+              className="text-white/75 rotate-180 w-5 h-5 sm:w-6 sm:h-6 transition-colors duration-500"
+            />
           </span>
-          <p className="text-base sm:text-xl text-fg-primary leading-relaxed font-body pl-7 sm:pl-10">
+          <p className="text-base sm:text-[19px] text-white/95 leading-[1.8] tracking-[0.015em] font-body pl-7 sm:pl-10">
             {content}
           </p>
         </div>
       </div>
-
-      {/* Bottom Glow */}
-      <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-accent/20 to-transparent blur-sm" />
 
       <style jsx global>{`
         .custom-scrollbar::-webkit-scrollbar {
@@ -135,7 +178,7 @@ export default function QuoteCard({
           background: transparent;
         }
         .custom-scrollbar::-webkit-scrollbar-thumb {
-          background: rgba(108, 99, 255, 0.2);
+          background: rgba(255, 255, 255, 0.28);
           border-radius: 10px;
         }
       `}</style>

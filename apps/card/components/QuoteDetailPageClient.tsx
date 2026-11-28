@@ -151,10 +151,51 @@ function FullscreenQuoteContent() {
       className="fixed inset-0 bg-bg-base z-[100] flex flex-col touch-none"
       style={{paddingTop:'env(safe-area-inset-top)'}}
     >
-      {/* Immersive Background */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-[-10%] right-[-10%] w-[50%] h-[50%] rounded-full bg-accent/5 blur-[120px]" />
-        <div className="absolute bottom-[-10%] left-[-10%] w-[60%] h-[60%] rounded-full bg-accent/10 blur-[150px]" />
+      {/* Immersive Stage with Gaussian Recessed Wall-Wash Spotlight */}
+      <div aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 58% 68% at 50% 34%, rgba(255,255,255,0.42) 0%, rgba(224,229,236,0) 56%, rgba(138,152,175,0.42) 100%)',
+          }}
+        />
+        <svg
+          viewBox="0 0 1000 800"
+          preserveAspectRatio="xMidYMin slice"
+          className="absolute top-0 left-1/2 -translate-x-1/2 w-[min(140vw,1200px)] h-[85dvh] opacity-95"
+        >
+          <defs>
+            <filter id="detail-spot-wide" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="58" />
+            </filter>
+            <filter id="detail-spot-core" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="32" />
+            </filter>
+            <linearGradient id="detail-beam-outer" x1="50%" y1="0%" x2="50%" y2="100%">
+              <stop offset="0%" stopColor="#FFFDF8" stopOpacity="0.92" />
+              <stop offset="38%" stopColor="#FFFDF7" stopOpacity="0.52" />
+              <stop offset="75%" stopColor="#FFFFFF" stopOpacity="0.14" />
+              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="detail-beam-core" x1="50%" y1="0%" x2="50%" y2="100%">
+              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.98" />
+              <stop offset="32%" stopColor="#FFFEF9" stopOpacity="0.68" />
+              <stop offset="68%" stopColor="#FFFDF6" stopOpacity="0.18" />
+              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <polygon
+            points="430,-90 570,-90 880,680 120,680"
+            fill="url(#detail-beam-outer)"
+            filter="url(#detail-spot-wide)"
+          />
+          <polygon
+            points="468,-90 532,-90 730,560 270,560"
+            fill="url(#detail-beam-core)"
+            filter="url(#detail-spot-core)"
+          />
+        </svg>
       </div>
 
       {/* Header */}

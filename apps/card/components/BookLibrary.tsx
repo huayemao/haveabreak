@@ -12,6 +12,7 @@ import {
 } from '@haveabreak/ui/components/ui/context-menu';
 import { Edit3, Trash2 } from 'lucide-react';
 import { Book } from '@haveabreak/card/types';
+import BookCover from './BookCover';
 
 interface BookLibraryProps {
   onAddBook: () => void;
@@ -50,9 +51,13 @@ export default function BookLibrary({ onAddBook, onEditBook, onDeleteBook }: Boo
                   onClick={() => setView('detail', book.id)}
                   className="group relative bg-bg-base rounded-[32px] p-6 shadow-extruded hover:shadow-extruded-lg transition-all duration-300 cursor-pointer flex flex-col items-center"
                 >
-                  <div className="relative w-32 h-44 mb-4 rounded-xl overflow-hidden shadow-extruded-sm group-hover:scale-105 transition-transform duration-500">
-                    <img src={book.cover} alt={book.title} className="w-full h-full object-cover" />
-                  </div>
+                  <BookCover
+                    src={book.cover}
+                    alt={book.title}
+                    roundedClassName="rounded-xl"
+                    rectShadowClassName="shadow-extruded-sm"
+                    className="w-32 h-44 mb-4 group-hover:scale-105 transition-transform duration-500"
+                  />
                   <h3 className="text-lg font-bold text-fg-primary text-center line-clamp-1 mb-1">{book.title}</h3>
                   <p className="text-xs text-fg-muted text-center line-clamp-1">{book.author}</p>
 

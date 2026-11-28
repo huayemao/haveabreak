@@ -3,6 +3,7 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { useCardStore, selectQuotesWithBooks } from '@haveabreak/card/store';
 import { QuoteWithBook } from '@haveabreak/card/types';
+import { useVibrantCoverPalette } from '@haveabreak/card/utils/coverPalette';
 import QuoteCard from './QuoteCard';
 import { motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
@@ -32,12 +33,82 @@ function shuffleQuotes(list: QuoteWithBook[]): QuoteWithBook[] {
   return arr;
 }
 
+/**
+ * Realistic Recessed Gallery Wall-Wash Spotlight:
+ * Uses true 2D SVG <feGaussianBlur> from an off-screen overhead origin (zero hard clip-path lines,
+ * zero cartoon lamp pill, zero milky haze washing out the book cover).
+ */
+function StageOverheadSpotlight({ activeQuote }: { activeQuote?: QuoteWithBook }) {
+  const palette = useVibrantCoverPalette(
+    activeQuote?.book.cover,
+    activeQuote ? `${activeQuote.book.id}-${activeQuote.book.title}` : 'default',
+  );
+
+  return (
+    <div aria-hidden="true" className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+      {/* Gallery Wall Peripheral Falloff: upper/outer room gently shaded so overhead wash light feels luminous */}
+      <div
+        className="absolute inset-0 transition-all duration-700"
+        style={{
+          background: `
+            radial-gradient(ellipse 58% 68% at 50% 34%, rgba(255,255,255,0.42) 0%, rgba(224,229,236,0) 56%, rgba(138,152,175,0.42) 100%),
+            radial-gradient(ellipse 46% 40% at 50% 52%, ${palette.stageGlow} 0%, transparent 72%)
+          `,
+        }}
+      />
+
+      {/* True Gaussian Volumetric Overhead Beam originating above the top edge */}
+      <svg
+        viewBox="0 0 1000 800"
+        preserveAspectRatio="xMidYMin slice"
+        className="absolute top-0 left-1/2 -translate-x-1/2 w-[min(140vw,1200px)] h-[85dvh] opacity-95"
+      >
+        <defs>
+          <filter id="card-spot-wide" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="58" />
+          </filter>
+          <filter id="card-spot-core" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="32" />
+          </filter>
+          <linearGradient id="card-beam-outer" x1="50%" y1="0%" x2="50%" y2="100%">
+            <stop offset="0%" stopColor="#FFFDF8" stopOpacity="0.92" />
+            <stop offset="38%" stopColor="#FFFDF7" stopOpacity="0.52" />
+            <stop offset="75%" stopColor="#FFFFFF" stopOpacity="0.14" />
+            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="card-beam-core" x1="50%" y1="0%" x2="50%" y2="100%">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.98" />
+            <stop offset="32%" stopColor="#FFFEF9" stopOpacity="0.68" />
+            <stop offset="68%" stopColor="#FFFDF6" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+
+        {/* Wide soft atmospheric penumbra cone */}
+        <polygon
+          points="430,-90 570,-90 880,680 120,680"
+          fill="url(#card-beam-outer)"
+          filter="url(#card-spot-wide)"
+        />
+
+        {/* Focused central wash core */}
+        <polygon
+          points="468,-90 532,-90 730,560 270,560"
+          fill="url(#card-beam-core)"
+          filter="url(#card-spot-core)"
+        />
+      </svg>
+    </div>
+  );
+}
+
 export default function CardPageClient() {
   const { books, quotes, deleteQuote, settings } = useCardStore();
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
   const stackRef = useRef<StackCardHandle>(null);
 
+  const [activeIndex, setActiveIndex] = useState(0);
   const [showUI, setShowUI] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [refreshSeed, setRefreshSeed] = useState(0);
@@ -54,6 +125,8 @@ export default function CardPageClient() {
     return shuffleQuotes(quotesWithBooks);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quotesWithBooks, refreshSeed]);
+
+  const activeQuote = deckQuotes[activeIndex] ?? deckQuotes[0];
 
   const handleNext = useCallback(() => {
     stackRef.current?.next();
@@ -168,16 +241,19 @@ export default function CardPageClient() {
     >
       <InstallPrompt appId="card" />
 
+      {/* External Overhead Spotlight shining from ABOVE down onto the center card */}
+      <StageOverheadSpotlight activeQuote={activeQuote} />
+
       <PullToRefresh
         onRefresh={handleShuffleDeck}
         disabled={deckQuotes.length <= 1}
-        className="w-full h-full pb-24 md:pb-28 pt-4 flex flex-col justify-center items-center gap-5 sm:gap-7 overflow-hidden"
+        className="relative z-10 w-full h-full pb-24 md:pb-28 pt-5 flex flex-col justify-center items-center gap-5 sm:gap-7 overflow-hidden"
       >
         {({ isRefreshing, triggerRefresh }) => (
           <>
             <motion.div
               animate={{ y: showUI ? 0 : -80, opacity: showUI ? 1 : 0 }}
-              className="text-center shrink-0 px-4"
+              className="text-center shrink-0 px-4 relative z-20"
             >
               {!isTauriBuild && (
                 <>
@@ -205,8 +281,9 @@ export default function CardPageClient() {
               items={deckQuotes}
               getItemKey={getQuoteKey}
               resetKey={`deck-${refreshSeed}`}
+              onActiveIndexChange={setActiveIndex}
               swiperClassName="w-[min(72vw,330px)] h-[min(46dvh,370px)] sm:w-[min(64vw,490px)] sm:h-[min(48dvh,390px)] md:w-[min(56vw,590px)] md:h-[min(50dvh,410px)]"
-              slideClassName="rounded-[28px] sm:rounded-[32px] overflow-hidden shadow-[0_20px_45px_-14px_rgba(120,136,162,0.55),0_4px_12px_rgba(120,136,162,0.2)] bg-bg-base"
+              slideClassName="rounded-[28px] sm:rounded-[32px] overflow-hidden shadow-[0_24px_48px_-12px_rgba(30,41,59,0.32),0_6px_16px_rgba(30,41,59,0.14)] bg-transparent"
               controlsClassName={cn(
                 'transition-all duration-300',
                 showUI ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6 pointer-events-none',
