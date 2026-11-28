@@ -5,7 +5,7 @@ import { SerwistProvider } from '@serwist/turbopack/react';
 import { ServiceWorkerUpdate } from '@/components/ServiceWorkerUpdate';
 import '../globals.css';
 import { routing } from '@/i18n/routing';
-import { Locale } from '@/i18n';
+import { Locale, defaultLocale } from '@/i18n';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale } from 'next-intl/server';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
@@ -55,9 +55,10 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
     metadataBase: new URL(baseUrl),
     alternates: {
       canonical: `/${lang}`,
-      languages: Object.fromEntries(
-        locales.map((l) => [l, `/${l}`])
-      ),
+      languages: {
+        ...Object.fromEntries(locales.map((l) => [l, `/${l}`])),
+        'x-default': `/${defaultLocale}`,
+      },
     },
     icons: {
       icon: [

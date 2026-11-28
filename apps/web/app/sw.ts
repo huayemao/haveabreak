@@ -74,6 +74,27 @@ const serwist = new Serwist({
       }),
     },
     {
+      matcher: ({ request, url }) => {
+        if (url.protocol === 'tauri:' || url.pathname.includes('__tauri') || url.pathname.includes('ipc')) {
+          return false;
+        }
+        return request.mode === 'navigate';
+      },
+      handler: new NetworkFirst({
+        cacheName: "pages",
+        networkTimeoutSeconds: 3,
+        plugins: [
+          new ExpirationPlugin({
+            maxEntries: 50,
+            maxAgeSeconds: 60 * 60 * 24 * 30,
+          }),
+          new CacheableResponsePlugin({
+            statuses: [200],
+          }),
+        ],
+      }),
+    },
+    {
       matcher: ({ url }) => {
         if (url.protocol === 'tauri:' || url.pathname.includes('__tauri') || url.pathname.includes('ipc')) {
           return false;
@@ -103,7 +124,7 @@ self.addEventListener('activate', (event) => {
           .filter((cacheName) => {
             // 只清理动态内容缓存，保留静态资源（assets）
             // 保留：assets (图片、视频、音频、字体)
-            return cacheName.startsWith('serwist-') || cacheName === 'api' || cacheName === 'others';
+            return cacheName.startsWith('serwist-') || cacheName === 'api' || cacheName === 'pages' || cacheName === 'others';
           })
           .map((cacheName) => {
             return caches.delete(cacheName);

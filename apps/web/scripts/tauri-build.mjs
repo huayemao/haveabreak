@@ -84,6 +84,24 @@ async function main() {
       console.log('Ensured sw.js copied to out/sw.js');
     }
 
+    const tauriApp = process.env.TAURI_APP;
+    const templatePath = path.resolve(webDir, '..', '..', 'scripts', 'tauri-index-template.html');
+    if (tauriApp && fs.existsSync(templatePath) && fs.existsSync(outDir)) {
+      const appTitles = {
+        card: 'QuoteLite',
+        frame: 'HaveABreak Frame',
+        timer: 'HaveABreak Timer',
+        maoji: '猫记',
+      };
+      const title = appTitles[tauriApp] || 'HaveABreak';
+      const html = fs
+        .readFileSync(templatePath, 'utf8')
+        .replace(/\{\{TITLE\}\}/g, title)
+        .replace(/\{\{ROUTE\}\}/g, tauriApp);
+      fs.writeFileSync(path.join(outDir, 'index.html'), html, 'utf8');
+      console.log(`Generated out/index.html for Tauri app: ${tauriApp}`);
+    }
+
     console.log('\n✅ Build completed successfully!');
   } catch (err) {
     console.error('\n❌ Build failed:', err.message);
