@@ -340,7 +340,7 @@ function StackCardInner<T>(
           onSetTranslate={syncTransforms}
           onResize={syncTransforms}
           onSlideChange={handleSlideChange}
-          className={`!overflow-visible ${swiperClassName}`}
+          className={`!overflow-visible !touch-none ${swiperClassName}`}
         >
           {displayItems.map((entry, displayIdx) => {
             const rawDiff = Math.abs(displayIdx - displayActiveIndex);
@@ -358,8 +358,9 @@ function StackCardInner<T>(
               >
                 {isNear ? (
                   <div
-                    className={`w-full h-full ${isFront ? "" : "pointer-events-none"
-                      }`}
+                    className={`w-full h-full ${
+                      isFront ? "" : "pointer-events-none"
+                    }`}
                   >
                     {renderItem(entry.item, {
                       index: entry.originalIndex,

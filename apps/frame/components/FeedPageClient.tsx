@@ -10,10 +10,8 @@ import {
 } from "@haveabreak/frame/utils/playerUtils";
 import { downloadMediaFile } from "@haveabreak/frame/storage";
 import React, {
-  useEffect,
   useCallback,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import { useTranslations } from "next-intl";
@@ -35,9 +33,8 @@ import {
   ContextMenuTrigger,
 } from "@haveabreak/ui/components/ui/context-menu";
 import StackCard from "@haveabreak/ui/components/StackCard";
+import PullToRefresh from "@haveabreak/ui/components/PullToRefresh";
 
-const PULL_THRESHOLD = 80;
-const PULL_MAX = 150;
 const UNCOLLECTED_COLLECTION_ID = "__uncollected__";
 
 interface FeedDeckCard {
@@ -158,93 +155,11 @@ export default function FeedPageClient() {
   const generateFeedMedia = useFrameStore((s) => s.generateFeedMedia);
 
   const [refreshSeed, setRefreshSeed] = useState(0);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const refreshingRef = useRef(false);
 
-  // Pull-to-refresh state
-  const touchStartXRef = useRef<number | null>(null);
-  const touchStartYRef = useRef<number | null>(null);
-  const pullDistanceRef = useRef(0);
-  const [pullDistance, setPullDistance] = useState(0);
-
-  const handleRefreshWithPull = useCallback(() => {
-    if (refreshingRef.current) return;
-    refreshingRef.current = true;
-    setIsRefreshing(true);
+  const handleRefreshFeed = useCallback(() => {
     generateFeedMedia();
     setRefreshSeed((prev) => prev + 1);
-    setTimeout(() => {
-      setIsRefreshing(false);
-      refreshingRef.current = false;
-    }, 400);
   }, [generateFeedMedia]);
-
-  useEffect(() => {
-    const onTouchStart = (e: TouchEvent) => {
-      if (refreshingRef.current) return;
-      const touch = e.touches[0];
-      touchStartXRef.current = touch.clientX;
-      touchStartYRef.current = touch.clientY;
-      pullDistanceRef.current = 0;
-      setPullDistance(0);
-    };
-
-    const onTouchMove = (e: TouchEvent) => {
-      if (
-        touchStartYRef.current === null ||
-        touchStartXRef.current === null ||
-        refreshingRef.current
-      ) {
-        return;
-      }
-      const touch = e.touches[0];
-      const deltaX = touch.clientX - touchStartXRef.current;
-      const deltaY = touch.clientY - touchStartYRef.current;
-
-      // Ignore horizontal swipes on the card stack
-      if (Math.abs(deltaX) > Math.abs(deltaY)) {
-        touchStartYRef.current = null;
-        touchStartXRef.current = null;
-        pullDistanceRef.current = 0;
-        setPullDistance(0);
-        return;
-      }
-
-      if (deltaY <= 0) {
-        pullDistanceRef.current = 0;
-        setPullDistance(0);
-        return;
-      }
-
-      const damped = Math.min(PULL_MAX, deltaY * 0.5);
-      pullDistanceRef.current = damped;
-      setPullDistance(damped);
-    };
-
-    const onTouchEnd = () => {
-      if (touchStartYRef.current === null) return;
-      touchStartYRef.current = null;
-      touchStartXRef.current = null;
-      const current = pullDistanceRef.current;
-      pullDistanceRef.current = 0;
-      setPullDistance(0);
-      if (current >= PULL_THRESHOLD) {
-        handleRefreshWithPull();
-      }
-    };
-
-    window.addEventListener("touchstart", onTouchStart, { passive: true });
-    window.addEventListener("touchmove", onTouchMove, { passive: true });
-    window.addEventListener("touchend", onTouchEnd, { passive: true });
-    window.addEventListener("touchcancel", onTouchEnd, { passive: true });
-
-    return () => {
-      window.removeEventListener("touchstart", onTouchStart);
-      window.removeEventListener("touchmove", onTouchMove);
-      window.removeEventListener("touchend", onTouchEnd);
-      window.removeEventListener("touchcancel", onTouchEnd);
-    };
-  }, [handleRefreshWithPull]);
 
   // Build randomized deck of Collection cards + up to 10 Uncollected representative cards
   const deck = useMemo<FeedDeckCard[]>(() => {
@@ -414,95 +329,63 @@ export default function FeedPageClient() {
   const viewDetailLabel = t("frame.viewDetail");
   const downloadLabel = t("frame.download");
 
-  const headerHeight = 64;
-
   return (
-    <div className="relative w-full flex-1 min-h-0 pb-20 md:pb-24 flex flex-col items-center justify-center overflow-hidden select-none overscroll-none">
-      {/* Pull-to-Refresh Indicator */}
-      <div
-        className={`flex flex-col items-center justify-center text-xs text-fg-muted overflow-hidden shrink-0 pointer-events-none ${
-          pullDistance > 0 || isRefreshing ? "mb-3" : ""
-        }`}
-        style={{
-          height: isRefreshing
-            ? `${headerHeight}px`
-            : `${Math.min(pullDistance, headerHeight)}px`,
-          transition:
-            pullDistance > 0 || isRefreshing ? "none" : "height 250ms ease",
-          opacity: pullDistance > 0 || isRefreshing ? 1 : 0,
-        }}
-      >
-        {isRefreshing ? (
-          <>
-            <RefreshCw className="w-4 h-4 animate-spin text-accent mb-1" />
-            <span>{t("common.loading")}</span>
-          </>
-        ) : (
-          <>
-            <RefreshCw
-              className={`w-4 h-4 mb-1 transition-transform ${
-                pullDistance >= PULL_THRESHOLD ? "text-accent rotate-180" : ""
-              }`}
-            />
-            <span>
-              {pullDistance >= PULL_THRESHOLD
-                ? t("frame.releaseToRefresh")
-                : t("frame.pullToRefresh")}
-            </span>
-          </>
-        )}
-      </div>
-
-      {deck.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center px-4">
-          <div className="w-16 h-16 rounded-3xl bg-muted/60 border border-white/10 flex items-center justify-center mb-4 text-fg-muted">
-            <Layers className="w-7 h-7 stroke-[1.5]" />
+    <PullToRefresh
+      onRefresh={handleRefreshFeed}
+      className="relative w-full flex-1 min-h-0 pb-20 md:pb-24 flex flex-col items-center justify-center overflow-hidden"
+    >
+      {({ isRefreshing, triggerRefresh }) =>
+        deck.length === 0 ? (
+          <div className="flex-1 flex flex-col items-center justify-center px-4">
+            <div className="w-16 h-16 rounded-3xl bg-muted/60 border border-white/10 flex items-center justify-center mb-4 text-fg-muted">
+              <Layers className="w-7 h-7 stroke-[1.5]" />
+            </div>
+            <p className="text-fg-muted text-sm tracking-wide">
+              {t("frame.noMedia")}
+            </p>
           </div>
-          <p className="text-fg-muted text-sm tracking-wide">
-            {t("frame.noMedia")}
-          </p>
-        </div>
-      ) : (
-        <StackCard
-          items={deck}
-          getItemKey={getDeckCardKey}
-          resetKey={`${feedFilter}-${refreshSeed}`}
-          swiperClassName="w-[min(72vw,320px)] aspect-[3/4] max-h-[48dvh] md:w-[min(56vw,620px)] lg:w-[min(52vw,700px)] md:aspect-[16/10] md:max-h-[52dvh]"
-          slideClassName="rounded-[28px] overflow-hidden shadow-[0_20px_44px_-12px_rgba(110,125,150,0.45)] bg-transparent"
-          prevLabel={t("frame.previous")}
-          nextLabel={t("frame.next")}
-          extraControls={
-            <button
-              type="button"
-              onClick={handleRefreshWithPull}
-              disabled={isRefreshing}
-              aria-label={t("frame.refresh")}
-              title={t("frame.refresh")}
-              className="group w-9 h-9 rounded-full bg-muted/40 hover:bg-muted/70 shadow-extruded-sm active:shadow-inset border border-white/20 flex items-center justify-center text-fg-muted hover:text-fg-primary transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
-            >
-              <RefreshCw
-                className={`w-3.5 h-3.5 transition-transform duration-500 ${
-                  isRefreshing ? "animate-spin" : "group-hover:rotate-180"
-                }`}
+        ) : (
+          <StackCard
+            items={deck}
+            getItemKey={getDeckCardKey}
+            resetKey={`${feedFilter}-${refreshSeed}`}
+            swiperClassName="w-[min(72vw,320px)] aspect-[3/4] max-h-[48dvh] md:w-[min(56vw,620px)] lg:w-[min(52vw,700px)] md:aspect-[16/10] md:max-h-[52dvh]"
+            slideClassName="rounded-[28px] overflow-hidden shadow-[0_20px_44px_-12px_rgba(110,125,150,0.45)] bg-transparent"
+            prevLabel={t("frame.previous")}
+            nextLabel={t("frame.next")}
+            extraControls={
+              <button
+                type="button"
+                onClick={triggerRefresh}
+                disabled={isRefreshing}
+                aria-label={t("frame.refresh")}
+                title={t("frame.refresh")}
+                className="group w-9 h-9 rounded-full bg-muted/40 hover:bg-muted/70 shadow-extruded-sm active:shadow-inset border border-white/20 flex items-center justify-center text-fg-muted hover:text-fg-primary transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 transition-transform duration-500 ${
+                    isRefreshing ? "animate-spin" : "group-hover:rotate-180"
+                  }`}
+                />
+              </button>
+            }
+            renderItem={(card, { isFront }) => (
+              <FeedCardView
+                card={card}
+                isFront={isFront}
+                sequentialLabel={sequentialLabel}
+                shuffleLabel={shuffleLabel}
+                viewDetailLabel={viewDetailLabel}
+                downloadLabel={downloadLabel}
+                onCardClick={handleCardClick}
+                onPlayCard={handlePlayCard}
+                onViewDetail={handleViewDetail}
+                onDownload={handleDownload}
               />
-            </button>
-          }
-          renderItem={(card, { isFront }) => (
-            <FeedCardView
-              card={card}
-              isFront={isFront}
-              sequentialLabel={sequentialLabel}
-              shuffleLabel={shuffleLabel}
-              viewDetailLabel={viewDetailLabel}
-              downloadLabel={downloadLabel}
-              onCardClick={handleCardClick}
-              onPlayCard={handlePlayCard}
-              onViewDetail={handleViewDetail}
-              onDownload={handleDownload}
-            />
-          )}
-        />
-      )}
-    </div>
+            )}
+          />
+        )
+      }
+    </PullToRefresh>
   );
 }

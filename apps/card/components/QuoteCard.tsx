@@ -81,6 +81,7 @@ export default function QuoteCard({
           <img
             src={book.cover}
             alt={book.title}
+            draggable={false}
             className="w-full h-full object-cover"
           />
         </div>
