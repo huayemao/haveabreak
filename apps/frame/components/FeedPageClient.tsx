@@ -21,8 +21,6 @@ import MediaThumbnail from "@haveabreak/frame/components/MediaThumbnail";
 import {
   RefreshCw,
   Download,
-  ChevronLeft,
-  ChevronRight,
   Layers,
   Shuffle,
   ListOrdered,
@@ -36,20 +34,11 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@haveabreak/ui/components/ui/context-menu";
-import { Swiper, SwiperSlide } from "swiper/react";
-import { EffectCards, Keyboard, Mousewheel } from "swiper/modules";
-import type { Swiper as SwiperType } from "swiper";
+import StackCard from "@haveabreak/ui/components/StackCard";
 
-import "swiper/css";
-import "swiper/css/effect-cards";
-
-const MOBILE_BREAKPOINT = 768;
 const PULL_THRESHOLD = 80;
 const PULL_MAX = 150;
 const UNCOLLECTED_COLLECTION_ID = "__uncollected__";
-const SWIPER_MODULES = [EffectCards, Keyboard, Mousewheel];
-const KEYBOARD_CONFIG = { enabled: true };
-const MOUSEWHEEL_CONFIG = { forceToAxis: true };
 
 interface FeedDeckCard {
   id: string;
@@ -88,14 +77,14 @@ const FeedCardView = React.memo(function FeedCardView({
   const innerCard = (
     <div
       onClick={() => onCardClick(card)}
-      className="relative w-full h-full rounded-[28px] overflow-hidden group cursor-pointer bg-neutral-900 select-none [transform:translateZ(0)]"
+      className="relative w-full h-full rounded-[28px] overflow-hidden group cursor-pointer bg-transparent select-none"
     >
       {/* Cover Media */}
       <MediaThumbnail
         item={card.coverMedia}
         aspectRatio="w-full h-full"
         showPlayIcon={false}
-        className="w-full h-full pointer-events-none select-none scale-[1.01] transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+        className="w-full h-full pointer-events-none select-none transition-transform duration-500 ease-out group-hover:scale-[1.04]"
       />
 
       {/* Minimalist Bottom Gradient & Collection Name Only */}
@@ -156,38 +145,6 @@ const FeedCardView = React.memo(function FeedCardView({
   );
 });
 
-/**
- * Strictly limits visible slides in Swiper EffectCards to the 3-card stack (progress in [-2, 0]),
- * eliminating 3D preserve-3d Z-fighting and GPU overdraw when there are many slides.
- */
-function syncSlidesVisibility(swiper: SwiperType) {
-  const slides = swiper.slides;
-  if (!slides) return;
-
-  for (let i = 0; i < slides.length; i += 1) {
-    const slideEl = slides[i] as HTMLElement & { progress?: number };
-    const p = slideEl.progress ?? 0;
-
-    if (p <= -2.95 || p >= 0.98) {
-      slideEl.style.visibility = "hidden";
-      slideEl.style.opacity = "0";
-      slideEl.style.pointerEvents = "none";
-    } else if (p < -2) {
-      slideEl.style.visibility = "visible";
-      slideEl.style.opacity = String(Math.max(0, Math.min(1, 3 + p)));
-      slideEl.style.pointerEvents = "none";
-    } else if (p > 0) {
-      slideEl.style.visibility = "visible";
-      slideEl.style.opacity = String(Math.max(0, Math.min(1, 1 - p)));
-      slideEl.style.pointerEvents = "none";
-    } else {
-      slideEl.style.visibility = "visible";
-      slideEl.style.opacity = "1";
-      slideEl.style.pointerEvents = p > -0.5 ? "auto" : "none";
-    }
-  }
-}
-
 export default function FeedPageClient() {
   const t = useTranslations();
   const router = useRouter();
@@ -200,27 +157,9 @@ export default function FeedPageClient() {
   const settings = useFrameStore((s) => s.settings);
   const generateFeedMedia = useFrameStore((s) => s.generateFeedMedia);
 
-  const [isMobile, setIsMobile] = useState<boolean>(() =>
-    typeof window !== "undefined"
-      ? window.innerWidth < MOBILE_BREAKPOINT
-      : false,
-  );
-
-  useEffect(() => {
-    const checkMobile = () => {
-      const mobile = window.innerWidth < MOBILE_BREAKPOINT;
-      setIsMobile((prev) => (prev !== mobile ? mobile : prev));
-    };
-    checkMobile();
-    window.addEventListener("resize", checkMobile, { passive: true });
-    return () => window.removeEventListener("resize", checkMobile);
-  }, []);
-
   const [refreshSeed, setRefreshSeed] = useState(0);
-  const [activeIndex, setActiveIndex] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const refreshingRef = useRef(false);
-  const swiperRef = useRef<SwiperType | null>(null);
 
   // Pull-to-refresh state
   const touchStartXRef = useRef<number | null>(null);
@@ -342,7 +281,7 @@ export default function FeedPageClient() {
         settings.filterByOrientation,
       );
       const pool = orientedMedia.length > 0 ? orientedMedia : typedMedia;
-      const randomCover = pool[Math.floor(Math.random() * pool.length)];
+      const randomCover = shuffleArray(pool)[0];
 
       cards.push({
         id: `col-${col.id}`,
@@ -385,36 +324,8 @@ export default function FeedPageClient() {
     collections,
     feedFilter,
     settings.filterByOrientation,
-    isMobile,
     refreshSeed,
   ]);
-
-  // Reset activeIndex when deck or filter changes
-  useEffect(() => {
-    setActiveIndex(0);
-    if (swiperRef.current && !swiperRef.current.destroyed) {
-      swiperRef.current.slideTo(0, 0);
-      syncSlidesVisibility(swiperRef.current);
-    }
-  }, [deck.length, feedFilter, refreshSeed]);
-
-  const cardsEffectConfig = useMemo(
-    () => ({
-      perSlideOffset: isMobile ? 7 : 8,
-      perSlideRotate: 2.2,
-      rotate: true,
-      slideShadows: false,
-    }),
-    [isMobile],
-  );
-
-  const goNext = useCallback(() => {
-    swiperRef.current?.slideNext();
-  }, []);
-
-  const goPrev = useCallback(() => {
-    swiperRef.current?.slidePrev();
-  }, []);
 
   const updateUrl = useCallback(
     (params: Record<string, string | null>) => {
@@ -472,17 +383,9 @@ export default function FeedPageClient() {
 
   const handleCardClick = useCallback(
     (card: FeedDeckCard) => {
-      const currentCard = deck[activeIndex];
-      if (currentCard && currentCard.id === card.id) {
-        handlePlayCard(card);
-      } else {
-        const targetIdx = deck.findIndex((c) => c.id === card.id);
-        if (targetIdx >= 0) {
-          swiperRef.current?.slideTo(targetIdx);
-        }
-      }
+      handlePlayCard(card);
     },
-    [deck, activeIndex, handlePlayCard],
+    [handlePlayCard],
   );
 
   const handleViewDetail = useCallback(
@@ -504,19 +407,7 @@ export default function FeedPageClient() {
     }
   }, []);
 
-  const handleSwiperInit = useCallback((swiper: SwiperType) => {
-    swiperRef.current = swiper;
-    syncSlidesVisibility(swiper);
-  }, []);
-
-  const handleSwiperProgress = useCallback((swiper: SwiperType) => {
-    syncSlidesVisibility(swiper);
-  }, []);
-
-  const handleSlideChange = useCallback((swiper: SwiperType) => {
-    setActiveIndex(swiper.realIndex);
-    syncSlidesVisibility(swiper);
-  }, []);
+  const getDeckCardKey = useCallback((card: FeedDeckCard) => card.id, []);
 
   const sequentialLabel = t("frame.sequential");
   const shuffleLabel = t("frame.shuffle");
@@ -570,92 +461,22 @@ export default function FeedPageClient() {
           </p>
         </div>
       ) : (
-        <>
-          {/* Center Stage: 3-Card Stack with windowed rendering and Z-plane culling */}
-          <div className="relative w-full flex items-center justify-center px-4">
-            <Swiper
-              key={`${isMobile ? "mobile" : "desktop"}-${feedFilter}-${refreshSeed}`}
-              effect="cards"
-              grabCursor={true}
-              modules={SWIPER_MODULES}
-              keyboard={KEYBOARD_CONFIG}
-              mousewheel={MOUSEWHEEL_CONFIG}
-              rewind={true}
-              cardsEffect={cardsEffectConfig}
-              onSwiper={handleSwiperInit}
-              onProgress={handleSwiperProgress}
-              onSetTranslate={handleSwiperProgress}
-              onSlideChange={handleSlideChange}
-              className="w-[min(80vw,350px)] aspect-[3/4] max-h-[60dvh] md:w-[min(68vw,700px)] lg:w-[min(62vw,780px)] md:aspect-[16/10] md:max-h-[60dvh]"
-            >
-              {deck.map((card, idx) => {
-                // Only mount DOM/media for slides within the visible 3-card stack window [activeIndex - 1, activeIndex + 3]
-                const isNear =
-                  (idx >= activeIndex - 1 && idx <= activeIndex + 3) ||
-                  (activeIndex === 0 && idx === deck.length - 1) ||
-                  (activeIndex >= deck.length - 3 && idx <= 2);
-
-                return (
-                  <SwiperSlide
-                    key={card.id}
-                    className="rounded-[28px] overflow-hidden shadow-[0_20px_50px_-15px_rgba(0,0,0,0.45)] bg-transparent"
-                  >
-                    {isNear ? (
-                      <FeedCardView
-                        card={card}
-                        isFront={idx === activeIndex}
-                        sequentialLabel={sequentialLabel}
-                        shuffleLabel={shuffleLabel}
-                        viewDetailLabel={viewDetailLabel}
-                        downloadLabel={downloadLabel}
-                        onCardClick={handleCardClick}
-                        onPlayCard={handlePlayCard}
-                        onViewDetail={handleViewDetail}
-                        onDownload={handleDownload}
-                      />
-                    ) : null}
-                  </SwiperSlide>
-                );
-              })}
-            </Swiper>
-          </div>
-
-          {/* Compact Bottom Switcher & Refresh Bar */}
-          <div className="shrink-0 flex items-center justify-center gap-3 z-20">
+        <StackCard
+          items={deck}
+          getItemKey={getDeckCardKey}
+          resetKey={`${feedFilter}-${refreshSeed}`}
+          swiperClassName="w-[min(72vw,320px)] aspect-[3/4] max-h-[60dvh] md:w-[min(58vw,640px)] lg:w-[min(54vw,720px)] md:aspect-[16/10] md:max-h-[60dvh]"
+          slideClassName="rounded-[28px] overflow-hidden shadow-[0_20px_44px_-12px_rgba(110,125,150,0.45)] bg-transparent"
+          prevLabel={t("frame.previous")}
+          nextLabel={t("frame.next")}
+          extraControls={
             <button
-              onClick={goPrev}
-              disabled={deck.length <= 1}
-              aria-label={t("frame.previous")}
-              className="w-9 h-9 rounded-full bg-muted/40 hover:bg-muted/70 border border-white/10 flex items-center justify-center text-fg-primary transition-all active:scale-90 disabled:opacity-30 cursor-pointer"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-
-            <div className="min-w-[72px] text-center font-mono text-xs tracking-[0.2em] text-fg-muted">
-              <span className="text-fg-primary font-semibold">
-                {String(activeIndex + 1).padStart(2, "0")}
-              </span>
-              <span className="mx-1.5 opacity-40">/</span>
-              <span>{String(deck.length).padStart(2, "0")}</span>
-            </div>
-
-            <button
-              onClick={goNext}
-              disabled={deck.length <= 1}
-              aria-label={t("frame.next")}
-              className="w-9 h-9 rounded-full bg-muted/40 hover:bg-muted/70 border border-white/10 flex items-center justify-center text-fg-primary transition-all active:scale-90 disabled:opacity-30 cursor-pointer"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-
-            <div className="w-px h-4 bg-fg-muted/20 mx-0.5" />
-
-            <button
+              type="button"
               onClick={handleRefreshWithPull}
               disabled={isRefreshing}
               aria-label={t("frame.refresh")}
               title={t("frame.refresh")}
-              className="group w-9 h-9 rounded-full bg-muted/40 hover:bg-muted/70 border border-white/10 flex items-center justify-center text-fg-muted hover:text-fg-primary transition-all active:scale-90 disabled:opacity-50 cursor-pointer"
+              className="group w-9 h-9 rounded-full bg-muted/40 hover:bg-muted/70 shadow-extruded-sm active:shadow-inset border border-white/20 flex items-center justify-center text-fg-muted hover:text-fg-primary transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 transition-transform duration-500 ${
@@ -663,8 +484,22 @@ export default function FeedPageClient() {
                 }`}
               />
             </button>
-          </div>
-        </>
+          }
+          renderItem={(card, { isFront }) => (
+            <FeedCardView
+              card={card}
+              isFront={isFront}
+              sequentialLabel={sequentialLabel}
+              shuffleLabel={shuffleLabel}
+              viewDetailLabel={viewDetailLabel}
+              downloadLabel={downloadLabel}
+              onCardClick={handleCardClick}
+              onPlayCard={handlePlayCard}
+              onViewDetail={handleViewDetail}
+              onDownload={handleDownload}
+            />
+          )}
+        />
       )}
     </div>
   );

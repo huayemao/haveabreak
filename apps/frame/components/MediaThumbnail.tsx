@@ -55,7 +55,7 @@ export default function MediaThumbnail({
           draggable={false}
         />
       ) : (
-        <div className={`w-full relative bg-neutral-900 overflow-hidden ${aspectRatio === 'aspect-auto' ? 'h-auto' : 'h-full'} ${computedAspectRatio}`}>
+        <div className={`w-full relative bg-transparent overflow-hidden ${aspectRatio === 'aspect-auto' ? 'h-auto' : 'h-full'} ${computedAspectRatio}`}>
           <img
             src={videoThumb}
             alt={item.title || ''}

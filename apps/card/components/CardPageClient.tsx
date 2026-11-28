@@ -2,75 +2,62 @@
 
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { useCardStore, selectQuotesWithBooks } from '@haveabreak/card/store';
-import { Quote } from '@haveabreak/card/types';
+import { QuoteWithBook } from '@haveabreak/card/types';
 import QuoteCard from './QuoteCard';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
-import { Plus, Library, Sparkles, ChevronUp, ChevronDown, Settings, Play, Pause, Maximize2, Minimize2 } from 'lucide-react';
-import { Link } from '@/i18n/routing';
-import { useRouter } from '@/i18n/routing';
+import {
+  Plus,
+  Library,
+  Sparkles,
+  Play,
+  Pause,
+  Maximize2,
+  Minimize2,
+  RefreshCw,
+} from 'lucide-react';
+import { Link, useRouter } from '@/i18n/routing';
 import { cn, isTauriBuild } from '@/lib/utils';
-import { useSwipeNavigation } from '@haveabreak/utils/hooks/useSwipeNavigation';
 import { useAutoPlay } from '@haveabreak/utils/hooks/useAutoPlay';
+import StackCard, { StackCardHandle } from '@haveabreak/ui/components/StackCard';
 import InstallPrompt from '@/components/InstallPrompt';
 
+function shuffleQuotes(list: QuoteWithBook[]): QuoteWithBook[] {
+  const arr = [...list];
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 export default function CardPageClient() {
-  const {
-    books,
-    quotes,
-    deleteQuote,
-    settings,
-  } = useCardStore();
+  const { books, quotes, deleteQuote, settings } = useCardStore();
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
+  const stackRef = useRef<StackCardHandle>(null);
 
-  const [currentIndex, setCurrentIndex] = useState(0);
   const [showUI, setShowUI] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [refreshSeed, setRefreshSeed] = useState(0);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const uiTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const t = useTranslations();
 
-  const quotesWithBooks = useMemo(() => selectQuotesWithBooks({ books, quotes } as any), [books, quotes]);
+  const quotesWithBooks = useMemo(
+    () => selectQuotesWithBooks({ books, quotes } as Parameters<typeof selectQuotesWithBooks>[0]),
+    [books, quotes],
+  );
+
+  const deckQuotes = useMemo(() => {
+    if (quotesWithBooks.length <= 1) return quotesWithBooks;
+    return shuffleQuotes(quotesWithBooks);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quotesWithBooks, refreshSeed]);
 
   const handleNext = useCallback(() => {
-    if (settings.isRandom && quotesWithBooks.length > 1) {
-      let nextIndex = currentIndex;
-      while (nextIndex === currentIndex) {
-        nextIndex = Math.floor(Math.random() * quotesWithBooks.length);
-      }
-      setCurrentIndex(nextIndex);
-      return;
-    }
-
-    if (currentIndex < quotesWithBooks.length - 1) {
-      setCurrentIndex(prev => prev + 1);
-    } else {
-      setCurrentIndex(0);
-    }
-  }, [currentIndex, quotesWithBooks.length, settings.isRandom]);
-
-  const handlePrev = useCallback(() => {
-    if (settings.isRandom && quotesWithBooks.length > 1) {
-      let prevIndex = currentIndex;
-      while (prevIndex === currentIndex) {
-        prevIndex = Math.floor(Math.random() * quotesWithBooks.length);
-      }
-      setCurrentIndex(prevIndex);
-      return;
-    }
-
-    if (currentIndex > 0) {
-      setCurrentIndex(prev => prev - 1);
-    } else {
-      setCurrentIndex(quotesWithBooks.length - 1);
-    }
-  }, [currentIndex, quotesWithBooks.length, settings.isRandom]);
-
-  const { isDragging, onDragStart, dragProps } = useSwipeNavigation({
-    onNext: handleNext,
-    onPrev: handlePrev,
-    threshold: 80,
-  });
+    stackRef.current?.next();
+  }, []);
 
   const { isAutoPlaying, toggleAutoPlay } = useAutoPlay({
     onNext: handleNext,
@@ -88,7 +75,9 @@ export default function CardPageClient() {
       setShowUI(true);
       if (uiTimeoutRef.current) clearTimeout(uiTimeoutRef.current);
       uiTimeoutRef.current = setTimeout(() => {
-        if (!isDragging && (isAutoPlaying || !!document.fullscreenElement)) setShowUI(false);
+        if (isAutoPlaying || !!document.fullscreenElement) {
+          setShowUI(false);
+        }
       }, 3000);
     };
 
@@ -102,7 +91,7 @@ export default function CardPageClient() {
       window.removeEventListener('touchstart', resetUITimer);
       if (uiTimeoutRef.current) clearTimeout(uiTimeoutRef.current);
     };
-  }, [isDragging, isAutoPlaying]);
+  }, [isAutoPlaying]);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -112,30 +101,59 @@ export default function CardPageClient() {
     }
   };
 
-  const handleEditQuote = useCallback((quoteId: string) => {
-    const quote = quotes.find(q => q.id === quoteId);
-    if (quote) {
-      router.push(`/card/add-quote?quoteId=${quote.id}`)
-    }
-  }, [quotes]);
+  const handleShuffleDeck = useCallback(() => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    setRefreshSeed((prev) => prev + 1);
+    setTimeout(() => {
+      setIsRefreshing(false);
+    }, 400);
+  }, [isRefreshing]);
 
-  const handleDeleteQuote = useCallback((quoteId: string) => {
-    if (confirm(t('card.confirmDeleteQuote', { defaultValue: 'Are you sure you want to delete this quote?' }))) {
-      deleteQuote(quoteId);
-    }
-  }, [deleteQuote, t]);
+  const handleEditQuote = useCallback(
+    (quoteId: string) => {
+      const quote = quotes.find((q) => q.id === quoteId);
+      if (quote) {
+        router.push(`/card/add-quote?quoteId=${quote.id}`);
+      }
+    },
+    [quotes, router],
+  );
 
-  const handleQuoteClick = useCallback((quoteId: string) => {
-    if (isDragging) return;
-    router.push(`/card/quotes/detail?quoteId=${quoteId}`);
-  }, [router, isDragging]);
+  const handleDeleteQuote = useCallback(
+    (quoteId: string) => {
+      if (
+        confirm(
+          t('card.confirmDeleteQuote', {
+            defaultValue: 'Are you sure you want to delete this quote?',
+          }),
+        )
+      ) {
+        deleteQuote(quoteId);
+      }
+    },
+    [deleteQuote, t],
+  );
 
-  if (quotesWithBooks.length === 0) {
+  const handleQuoteClick = useCallback(
+    (quoteId: string) => {
+      router.push(`/card/quotes/detail?quoteId=${quoteId}`);
+    },
+    [router],
+  );
+
+  const getQuoteKey = useCallback((item: QuoteWithBook) => item.id, []);
+
+  if (deckQuotes.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh]">
         <div className="p-12 rounded-[32px] bg-bg-base shadow-extruded text-center max-w-md">
           <Sparkles className="w-12 h-12 text-primary mx-auto mb-4 opacity-50" />
-          <p className="text-fg-muted mb-8">{t('card.noQuotesInFeed', { defaultValue: 'No sentences in your feed. Add some books and quotes first!' })}</p>
+          <p className="text-fg-muted mb-8">
+            {t('card.noQuotesInFeed', {
+              defaultValue: 'No sentences in your feed. Add some books and quotes first!',
+            })}
+          </p>
           <Link
             href="/card/add-book"
             className="neumorphic-button-primary px-8 py-3 rounded-2xl flex items-center gap-2 mx-auto font-bold"
@@ -149,111 +167,111 @@ export default function CardPageClient() {
   }
 
   return (
-    <div ref={containerRef} className="h-[calc(100vh-128px)]  md:h-[75vh] pb-6 relative w-full flex flex-col gap-2 justify-between items-center px-6 md:px-8 bg-bg-base transition-colors duration-500 overflow-hidden">
+    <div
+      ref={containerRef}
+      className="relative w-full min-h-[calc(100dvh-6rem)] pb-24 md:pb-28 pt-4 flex flex-col justify-center items-center gap-4 sm:gap-6 bg-bg-base transition-colors duration-500 overflow-x-clip select-none"
+    >
       <InstallPrompt appId="card" />
+
       <motion.div
-        animate={{ y: showUI ? 0 : -100, opacity: showUI ? 1 : 0 }}
-        className="mb-4 text-center pt-2"
+        animate={{ y: showUI ? 0 : -80, opacity: showUI ? 1 : 0 }}
+        className="text-center shrink-0 px-4"
       >
-        {!isTauriBuild && <>
-        <h1 className="text-2xl font-bold text-fg-primary font-title">{t('card.pageTitle')}</h1>
-        <p className="text-sm text-fg-muted mt-1">{t('card.pageSubtitle')}</p>
-        </>
-        }
-        <div className="flex items-center justify-center gap-2 mt-3">
-          <span className="text-sm text-fg-muted flex items-center">
-            <Library className="w-4 h-4 inline" />
+        {!isTauriBuild && (
+          <>
+            <h1 className="text-2xl font-bold text-fg-primary font-title">
+              {t('card.pageTitle')}
+            </h1>
+            <p className="text-sm text-fg-muted mt-1">{t('card.pageSubtitle')}</p>
+          </>
+        )}
+        <div className="flex items-center justify-center gap-2 mt-2.5">
+          <span className="text-xs sm:text-sm text-fg-muted flex items-center gap-1">
+            <Library className="w-3.5 h-3.5 inline" />
             {books.length} {t('card.books', { defaultValue: 'books' })}
           </span>
           <span className="text-fg-muted/30">|</span>
-          <span className="text-sm text-fg-muted flex items-center">
-            <Sparkles className="w-4 h-4 inline" />
+          <span className="text-xs sm:text-sm text-fg-muted flex items-center gap-1">
+            <Sparkles className="w-3.5 h-3.5 inline" />
             {quotes.length} {t('card.quotes', { defaultValue: 'quotes' })}
           </span>
         </div>
       </motion.div>
-     
-      <motion.div
-        animate={{ y: showUI ? 0 : -100, opacity: showUI ? 1 : 0 }}
-        className="flex justify-center gap-3 p-4"
-      >
-        <button
-          onClick={() => toggleAutoPlay(containerRef)}
-          className={cn('w-9 h-9 rounded-full neumorphic-button flex items-center justify-center transition-all', { '!text-primary shadow-inset': isAutoPlaying, 'text-fg-muted': !isAutoPlaying })}
-          title={isAutoPlaying ? "Pause" : "Auto Play"}
-        >
-          {isAutoPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-        </button>
-        <button
-          onClick={toggleFullscreen}
-          className={`w-9 h-9 rounded-full neumorphic-button flex items-center justify-center transition-all ${isFullscreen ? '!text-primary shadow-inset' : 'text-fg-muted'}`}
-          title="Toggle Fullscreen"
-        >
-          {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-        </button>
-      </motion.div>
 
-      <div className="flex-1 relative w-full flex items-center justify-center">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={quotesWithBooks[currentIndex]?.id}
-            initial={{ opacity: 0, y: 40, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -40, scale: 0.95 }}
-            transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-            {...dragProps}
-            onDragStart={() => {
-              onDragStart();
-              setShowUI(true);
-            }}
-            className="w-full z-10 flex items-center justify-center"
-          >
-            <div className="w-full max-h-[70vh] sm:max-h-full">
-              <QuoteCard
-                card={quotesWithBooks[currentIndex]}
-                isActive={true}
-                onEdit={handleEditQuote}
-                onDelete={handleDeleteQuote}
-                onClick={() => handleQuoteClick(quotesWithBooks[currentIndex].id)}
-              />
-            </div>
-          </motion.div>
-        </AnimatePresence>
-
-        {/* Quick Navigation Buttons (Side) */}
-        <AnimatePresence>
-          {showUI && (
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 20 }}
-              className="absolute right-[-10px] sm:right-6 top-1/2 -translate-y-1/2 flex flex-col gap-3 z-20"
+      <StackCard
+        ref={stackRef}
+        items={deckQuotes}
+        getItemKey={getQuoteKey}
+        resetKey={`deck-${refreshSeed}`}
+        swiperClassName="w-[min(72vw,330px)] h-[min(52dvh,400px)] sm:w-[min(64vw,490px)] sm:h-[min(52dvh,400px)] md:w-[min(56vw,590px)] md:h-[min(54dvh,420px)]"
+        slideClassName="rounded-[28px] sm:rounded-[32px] overflow-hidden shadow-[0_20px_45px_-14px_rgba(120,136,162,0.55),0_4px_12px_rgba(120,136,162,0.2)] bg-bg-base"
+        controlsClassName={cn(
+          'transition-all duration-300',
+          showUI ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6 pointer-events-none',
+        )}
+        extraControls={
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => toggleAutoPlay(containerRef)}
+              aria-label={isAutoPlaying ? 'Pause' : 'Auto Play'}
+              title={isAutoPlaying ? 'Pause' : 'Auto Play'}
+              className={cn(
+                'w-9 h-9 rounded-full border border-white/20 flex items-center justify-center transition-all active:scale-95 cursor-pointer',
+                isAutoPlaying
+                  ? 'bg-accent text-white shadow-extruded-sm'
+                  : 'bg-muted/40 hover:bg-muted/70 shadow-extruded-sm active:shadow-inset text-fg-muted hover:text-fg-primary',
+              )}
             >
-              <button onClick={handlePrev} className="w-10 h-10 rounded-full neumorphic-button flex items-center justify-center hover:scale-110 active:scale-95 transition-all">
-                <ChevronUp className="w-5 h-5" />
-              </button>
-              <button onClick={handleNext} className="w-10 h-10 rounded-full neumorphic-button flex items-center justify-center hover:scale-110 active:scale-95 transition-all">
-                <ChevronDown className="w-5 h-5" />
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+              {isAutoPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+            </button>
 
-      {/* Pagination Dots */}
-      <motion.div
-        animate={{ y: showUI ? 0 : 100, opacity: showUI ? 1 : 0 }}
-        className="mt-8 flex gap-2 flex-wrap justify-center max-w-xs pb-4"
-      >
-        {quotesWithBooks.map((_, index) => (
-          <button
-            key={index}
-            onClick={() => setCurrentIndex(index)}
-            className={`h-1.5 rounded-full transition-all duration-300 ${index === currentIndex ? 'w-6 bg-accent' : 'w-1.5 bg-fg-muted/20 hover:bg-fg-muted/40'
-              }`}
+            <button
+              type="button"
+              onClick={handleShuffleDeck}
+              disabled={isRefreshing || deckQuotes.length <= 1}
+              aria-label="Shuffle"
+              title="Shuffle"
+              className="group w-9 h-9 rounded-full bg-muted/40 hover:bg-muted/70 shadow-extruded-sm active:shadow-inset border border-white/20 flex items-center justify-center text-fg-muted hover:text-fg-primary transition-all active:scale-95 disabled:opacity-40 cursor-pointer"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 transition-transform duration-500 ${
+                  isRefreshing ? 'animate-spin' : 'group-hover:rotate-180'
+                }`}
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              aria-label="Toggle Fullscreen"
+              title="Toggle Fullscreen"
+              className={cn(
+                'w-9 h-9 rounded-full border border-white/20 flex items-center justify-center transition-all active:scale-95 cursor-pointer',
+                isFullscreen
+                  ? 'bg-accent text-white shadow-extruded-sm'
+                  : 'bg-muted/40 hover:bg-muted/70 shadow-extruded-sm active:shadow-inset text-fg-muted hover:text-fg-primary',
+              )}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="w-3.5 h-3.5" />
+              ) : (
+                <Maximize2 className="w-3.5 h-3.5" />
+              )}
+            </button>
+          </div>
+        }
+        renderItem={(quote, { isFront }) => (
+          <QuoteCard
+            card={quote}
+            isActive={isFront}
+            fillContainer
+            onEdit={handleEditQuote}
+            onDelete={handleDeleteQuote}
+            onClick={() => handleQuoteClick(quote.id)}
           />
-        ))}
-      </motion.div>
+        )}
+      />
     </div>
   );
 }
