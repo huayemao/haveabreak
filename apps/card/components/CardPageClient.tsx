@@ -169,7 +169,7 @@ export default function CardPageClient() {
   return (
     <div
       ref={containerRef}
-      className="relative w-full min-h-[calc(100dvh-6rem)] pb-24 md:pb-28 pt-4 flex flex-col justify-center items-center gap-4 sm:gap-6 bg-bg-base transition-colors duration-500 overflow-x-clip select-none"
+      className="relative w-full h-[calc(100dvh-env(safe-area-inset-top))] pb-24 md:pb-28 pt-4 flex flex-col justify-center items-center gap-5 sm:gap-7 bg-bg-base transition-colors duration-500 overflow-hidden select-none overscroll-none"
     >
       <InstallPrompt appId="card" />
 
@@ -203,7 +203,7 @@ export default function CardPageClient() {
         items={deckQuotes}
         getItemKey={getQuoteKey}
         resetKey={`deck-${refreshSeed}`}
-        swiperClassName="w-[min(72vw,330px)] h-[min(52dvh,400px)] sm:w-[min(64vw,490px)] sm:h-[min(52dvh,400px)] md:w-[min(56vw,590px)] md:h-[min(54dvh,420px)]"
+        swiperClassName="w-[min(72vw,330px)] h-[min(46dvh,370px)] sm:w-[min(64vw,490px)] sm:h-[min(48dvh,390px)] md:w-[min(56vw,590px)] md:h-[min(50dvh,410px)]"
         slideClassName="rounded-[28px] sm:rounded-[32px] overflow-hidden shadow-[0_20px_45px_-14px_rgba(120,136,162,0.55),0_4px_12px_rgba(120,136,162,0.2)] bg-bg-base"
         controlsClassName={cn(
           'transition-all duration-300',

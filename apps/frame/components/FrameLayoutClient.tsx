@@ -244,11 +244,17 @@ export default function FrameLayoutClient({
   }
 
   return (
-    <div className="bg-bg-base pb-20 min-h-screen">
+    <div
+      className={
+        isFeedPage
+          ? "bg-bg-base h-[calc(100dvh-env(safe-area-inset-top))] overflow-hidden flex flex-col overscroll-none"
+          : "bg-bg-base pb-20 min-h-screen"
+      }
+    >
       <InstallPrompt appId="frame" />
 
       {/* Unified Top Bar: Left = Navigation Title, Right = Clever Manage & Settings Entries */}
-      <header className="max-w-7xl mx-auto px-5 pt-6 pb-2 flex items-center justify-between gap-4 z-30 relative">
+      <header className="w-full max-w-7xl mx-auto px-5 pt-6 pb-2 flex items-center justify-between gap-4 z-30 relative shrink-0">
         {/* Top-Left: Navigation Title (with Back button on subpages) */}
         <div className="flex items-center gap-3 min-w-0">
           {!isFeedPage && (
@@ -321,7 +327,9 @@ export default function FrameLayoutClient({
 
       <main
         className={
-          isFeedPage ? "w-full" : "max-w-7xl mx-auto px-4 py-4"
+          isFeedPage
+            ? "w-full flex-1 min-h-0 flex flex-col"
+            : "max-w-7xl mx-auto px-4 py-4"
         }
       >
         <Suspense fallback={null}>{children}</Suspense>

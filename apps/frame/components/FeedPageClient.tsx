@@ -417,10 +417,12 @@ export default function FeedPageClient() {
   const headerHeight = 64;
 
   return (
-    <div className="relative w-full h-[calc(100dvh-8.5rem)] flex flex-col items-center justify-center gap-5 py-4 overflow-x-clip select-none">
+    <div className="relative w-full flex-1 min-h-0 pb-20 md:pb-24 flex flex-col items-center justify-center overflow-hidden select-none overscroll-none">
       {/* Pull-to-Refresh Indicator */}
       <div
-        className="flex flex-col items-center justify-center text-xs text-fg-muted overflow-hidden shrink-0 pointer-events-none"
+        className={`flex flex-col items-center justify-center text-xs text-fg-muted overflow-hidden shrink-0 pointer-events-none ${
+          pullDistance > 0 || isRefreshing ? "mb-3" : ""
+        }`}
         style={{
           height: isRefreshing
             ? `${headerHeight}px`
@@ -465,7 +467,7 @@ export default function FeedPageClient() {
           items={deck}
           getItemKey={getDeckCardKey}
           resetKey={`${feedFilter}-${refreshSeed}`}
-          swiperClassName="w-[min(72vw,320px)] aspect-[3/4] max-h-[60dvh] md:w-[min(58vw,640px)] lg:w-[min(54vw,720px)] md:aspect-[16/10] md:max-h-[60dvh]"
+          swiperClassName="w-[min(72vw,320px)] aspect-[3/4] max-h-[48dvh] md:w-[min(56vw,620px)] lg:w-[min(52vw,700px)] md:aspect-[16/10] md:max-h-[52dvh]"
           slideClassName="rounded-[28px] overflow-hidden shadow-[0_20px_44px_-12px_rgba(110,125,150,0.45)] bg-transparent"
           prevLabel={t("frame.previous")}
           nextLabel={t("frame.next")}

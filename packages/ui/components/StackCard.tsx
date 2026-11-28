@@ -317,7 +317,7 @@ function StackCardInner<T>(
   const mountRadius = 2;
 
   return (
-    <div className={`flex flex-col items-center gap-5 w-full ${className}`}>
+    <div className={`flex flex-col items-center gap-9 sm:gap-11 w-full ${className}`}>
       <div
         className={`relative w-full flex items-center justify-center px-4 ${stageClassName}`}
       >
@@ -358,9 +358,8 @@ function StackCardInner<T>(
               >
                 {isNear ? (
                   <div
-                    className={`w-full h-full ${
-                      isFront ? "" : "pointer-events-none"
-                    }`}
+                    className={`w-full h-full ${isFront ? "" : "pointer-events-none"
+                      }`}
                   >
                     {renderItem(entry.item, {
                       index: entry.originalIndex,
