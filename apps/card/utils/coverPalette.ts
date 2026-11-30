@@ -32,7 +32,7 @@ export interface VibrantPalette {
   stageGlow: string;
 }
 
-const STORAGE_CACHE_KEY = 'card_cover_palettes_gallery_v7';
+const STORAGE_CACHE_KEY = 'card_cover_palettes_gallery_v8';
 
 // Refined Douban-style fallback hues when cover is unavailable
 const FALLBACK_HUES = [149, 208, 14, 182, 348, 32, 224, 165, 258, 95];
@@ -113,17 +113,17 @@ function hashSeedToHue(seed: string): number {
 function buildDoubanMattePalette(hue: number, sourceSat = 0.45): VibrantPalette {
   const h = ((Math.round(hue) % 360) + 360) % 360;
 
-  // Airy, inviting gallery wall lightness (NEVER oppressive/black!):
-  // Shadowed outer wall stays at a pleasant Douban matte L ~ 26%..30%,
-  // while the spotlighted quote zone lifts cleanly to L ~ 45%..51%.
-  let litLight = 47;
-  let shadowLight = 28;
+  // Balanced Douban matte depth:
+  // Shadowed outer wall sits at a grounded L ~ 21%..25%,
+  // while the spotlighted quote zone lifts gently to L ~ 39%..45% (rich, calm, never pale or black).
+  let litLight = 41;
+  let shadowLight = 23;
   if (h >= 55 && h <= 185) {
-    litLight = 44;
-    shadowLight = 26;
+    litLight = 38;
+    shadowLight = 21;
   } else if (h >= 215 && h <= 295) {
-    litLight = 49;
-    shadowLight = 30;
+    litLight = 43;
+    shadowLight = 25;
   }
 
   const isNeutralCover = sourceSat < 0.08;
@@ -133,24 +133,24 @@ function buildDoubanMattePalette(hue: number, sourceSat = 0.45): VibrantPalette 
   if (isNeutralCover) {
     litSat = 9;
   } else if (h <= 32 || h >= 328) {
-    litSat = Math.round(20 + satRatio * 7); // 20%..27% warm dusty rosewood
+    litSat = Math.round(21 + satRatio * 7); // 21%..28% deep dusty rosewood
   } else if (h > 32 && h < 95) {
-    litSat = Math.round(20 + satRatio * 8); // 20%..28% warm sage-ochre
+    litSat = Math.round(21 + satRatio * 8); // 21%..29% grounded moss-ochre
   } else {
-    litSat = Math.round(24 + satRatio * 10); // 24%..34% fresh Douban sage / slate
+    litSat = Math.round(25 + satRatio * 10); // 25%..35% classic Douban forest sage / slate
   }
 
-  const shadowSat = isNeutralCover ? 8 : Math.max(16, litSat - 2);
-  const hotspotSat = isNeutralCover ? 8 : Math.max(18, litSat - 2);
+  const shadowSat = isNeutralCover ? 8 : Math.max(17, litSat - 2);
+  const hotspotSat = isNeutralCover ? 8 : Math.max(19, litSat - 2);
   const accentSat = isNeutralCover ? 16 : Math.min(54, litSat + 20);
 
   const wallDeep = `hsl(${h}, ${shadowSat}%, ${shadowLight - 2}%)`;
   const wallShadow = `hsl(${h}, ${shadowSat}%, ${shadowLight}%)`;
-  const wallConeEdge = `hsla(${h}, ${litSat}%, ${litLight - 9}%, 0.75)`;
-  const wallLit = `hsla(${h}, ${litSat}%, ${litLight - 2}%, 0.94)`;
-  const wallCore = `hsla(${h}, ${hotspotSat}%, ${litLight + 2}%, 0.97)`;
-  const wallPool = `hsla(${h}, ${hotspotSat}%, ${litLight + 2}%, 0.62)`;
-  const wallHotspot = `hsla(${h}, ${hotspotSat}%, ${litLight + 6}%, 0.86)`;
+  const wallConeEdge = `hsla(${h}, ${litSat}%, ${litLight - 8}%, 0.72)`;
+  const wallLit = `hsla(${h}, ${litSat}%, ${litLight - 2}%, 0.92)`;
+  const wallCore = `hsla(${h}, ${hotspotSat}%, ${litLight}%, 0.95)`;
+  const wallPool = `hsla(${h}, ${hotspotSat}%, ${litLight}%, 0.52)`;
+  const wallHotspot = `hsla(${h}, ${hotspotSat}%, ${litLight + 3}%, 0.76)`;
 
   return {
     wallDeep,
