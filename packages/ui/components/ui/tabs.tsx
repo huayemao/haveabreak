@@ -60,12 +60,12 @@ const TabsContext = React.createContext<{
   onValueChange: (value: string) => void
 }>({
   value: "",
-  onValueChange: () => {},
+  onValueChange: () => { },
 })
 
 function Tabs({ defaultValue, value, onValueChange, children, className, ...props }: TabsProps) {
   const [internalValue, setInternalValue] = React.useState(defaultValue || "")
-  
+
   const currentValue = value !== undefined ? value : internalValue
   const handleValueChange = onValueChange || setInternalValue
 
@@ -80,8 +80,8 @@ function Tabs({ defaultValue, value, onValueChange, children, className, ...prop
 
 function TabsList({ className, variant, children, ...props }: TabsListProps) {
   return (
-    <div 
-      className={cn(tabsListVariants({ variant }), className)} 
+    <div
+      className={cn(tabsListVariants({ variant }), className)}
       style={{
         background: 'var(--color-bg-base)',
         boxShadow: 'var(--neu-shadow-extruded)',
@@ -108,9 +108,9 @@ function TabsTrigger({ className, size, value, children, ...props }: TabsTrigger
       data-state={isActive ? "active" : "inactive"}
       style={{
         background: isActive ? 'var(--color-accent)' : 'transparent',
-        color: isActive ? '#FFFFFF' : 'var(--color-fg-primary)',
-        boxShadow: isActive 
-          ? 'var(--neu-shadow-inset-sm)' 
+        color: isActive ? 'var(--color-accent-foreground, #FFFFFF)' : 'var(--color-fg-primary)',
+        boxShadow: isActive
+          ? 'var(--neu-shadow-inset-sm)'
           : 'none',
       }}
       {...props}

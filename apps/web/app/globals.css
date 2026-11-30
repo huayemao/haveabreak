@@ -194,45 +194,46 @@ body {
 /* Scoped Dark Neumorphic Theme — EXCLUSIVELY for the Card (QuoteLite) app */
 .card-theme-dark,
 html[data-app-theme="card-dark"] {
-  --color-bg-base: #1A1E26;
-  --color-fg-primary: #E6ECF5;
-  --color-fg-muted: #8A96AA;
-  --color-accent: #465E78;
-  --color-accent-light: #90ABC6;
-  --color-accent-sec: #4B7A78;
+  --color-bg-base: #1A1D23;
+  --color-fg-primary: #ECEEF2;
+  --color-fg-muted: #8E94A0;
+  --color-accent: #E4E7EC;
+  --color-accent-light: #ECEEF2;
+  --color-accent-sec: #C8CDD6;
 
-  --color-background: #1A1E26;
-  --color-foreground: #E6ECF5;
-  --color-card: #1A1E26;
-  --color-card-foreground: #E6ECF5;
-  --color-popover: #1E232D;
-  --color-popover-foreground: #E6ECF5;
-  --color-primary: #465E78;
-  --color-primary-foreground: #F4F7FB;
-  --color-accent-foreground: #F4F7FB;
-  --color-ring: #6E8BA8;
-  --color-sidebar-primary: #465E78;
-  --color-sidebar-ring: #6E8BA8;
-  --color-secondary: #212631;
-  --color-secondary-foreground: #E6ECF5;
-  --color-muted: #212631;
-  --color-muted-foreground: #8A96AA;
+  --color-background: #1A1D23;
+  --color-foreground: #ECEEF2;
+  --color-card: #1A1D23;
+  --color-card-foreground: #ECEEF2;
+  --color-popover: #1F232B;
+  --color-popover-foreground: #ECEEF2;
+  --color-primary: #E4E7EC;
+  --color-primary-foreground: #15181E;
+  --color-accent-foreground: #15181E;
+  --color-ring: rgba(228, 231, 236, 0.45);
+  --color-sidebar-primary: #E4E7EC;
+  --color-sidebar-primary-foreground: #15181E;
+  --color-sidebar-ring: rgba(228, 231, 236, 0.45);
+  --color-secondary: #22262F;
+  --color-secondary-foreground: #ECEEF2;
+  --color-muted: #22262F;
+  --color-muted-foreground: #8E94A0;
 
-  --background: #1A1E26;
-  --foreground: #E6ECF5;
-  --card: #1A1E26;
-  --card-foreground: #E6ECF5;
-  --popover: #1E232D;
-  --popover-foreground: #E6ECF5;
-  --primary: #465E78;
-  --primary-foreground: #F4F7FB;
-  --accent: #465E78;
-  --accent-foreground: #F4F7FB;
-  --ring: #6E8BA8;
-  --secondary: #212631;
-  --secondary-foreground: #E6ECF5;
-  --muted: #212631;
-  --muted-foreground: #8A96AA;
+  --background: #1A1D23;
+  --foreground: #ECEEF2;
+  --card: #1A1D23;
+  --card-foreground: #ECEEF2;
+  --popover: #1F232B;
+  --popover-foreground: #ECEEF2;
+  --primary: #E4E7EC;
+  --primary-foreground: #15181E;
+  --accent: #E4E7EC;
+  --accent-foreground: #15181E;
+  --ring: rgba(228, 231, 236, 0.45);
+  --secondary: #22262F;
+  --secondary-foreground: #ECEEF2;
+  --muted: #22262F;
+  --muted-foreground: #8E94A0;
 
   --neu-border: rgba(255, 255, 255, 0.05);
   --neu-shadow-extruded: 8px 10px 20px rgba(3, 5, 9, 0.82), -3px -3px 7px rgba(42, 50, 66, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.05);
@@ -253,37 +254,50 @@ html[data-app-theme="card-dark"] {
 
 .card-theme-dark .text-accent,
 html[data-app-theme="card-dark"] .text-accent {
-  color: var(--color-accent-light);
+  color: #D8DCE3;
 }
 
 .card-theme-dark .hover\:text-accent:hover,
 html[data-app-theme="card-dark"] .hover\:text-accent:hover,
 .card-theme-dark .group:hover .group-hover\:text-accent,
 html[data-app-theme="card-dark"] .group:hover .group-hover\:text-accent {
-  color: var(--color-accent-light);
+  color: #F2F4F7;
+}
+
+/* Off-white filled accent pills/buttons get crisp dark-ink foreground instead of white-on-white */
+.card-theme-dark .bg-accent,
+html[data-app-theme="card-dark"] .bg-accent,
+.card-theme-dark .bg-accent.text-white,
+html[data-app-theme="card-dark"] .bg-accent.text-white {
+  color: #15181E;
+}
+
+.card-theme-dark .\!bg-accent.\!text-white,
+html[data-app-theme="card-dark"] .\!bg-accent.\!text-white {
+  color: #15181E !important;
 }
 
 .card-theme-dark .bg-accent.shadow-extruded-sm:not(:active),
 html[data-app-theme="card-dark"] .bg-accent.shadow-extruded-sm:not(:active) {
-  --tw-shadow: 0 5px 12px rgba(3, 5, 9, 0.78), -1px -1px 4px rgba(46, 56, 74, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  --tw-shadow: 0 5px 14px rgba(3, 5, 9, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.65);
 }
 
 html[data-app-theme="card-dark"] body {
-  background-color: #1A1E26;
-  color: #E6ECF5;
+  background-color: #1A1D23;
+  color: #ECEEF2;
 }
 
 .card-theme-dark .neumorphic-dialog,
 html[data-app-theme="card-dark"] .neumorphic-dialog {
-  background-color: #1A1E26;
+  background-color: #1A1D23;
   box-shadow: var(--shadow-extruded);
 }
 
 .card-theme-dark .neumorphic-input,
 html[data-app-theme="card-dark"] .neumorphic-input {
-  background-color: #1A1E26;
+  background-color: #1A1D23;
   box-shadow: var(--shadow-inset);
-  color: #E6ECF5;
+  color: #ECEEF2;
 }
 
 .card-theme-dark .neumorphic-input:focus,
@@ -293,9 +307,9 @@ html[data-app-theme="card-dark"] .neumorphic-input:focus {
 
 .card-theme-dark .neumorphic-button,
 html[data-app-theme="card-dark"] .neumorphic-button {
-  background-color: #1A1E26;
+  background-color: #1A1D23;
   box-shadow: var(--shadow-extruded-sm);
-  color: #E6ECF5;
+  color: #ECEEF2;
 }
 
 .card-theme-dark .neumorphic-button:hover,
@@ -310,21 +324,21 @@ html[data-app-theme="card-dark"] .neumorphic-button:active {
 
 .card-theme-dark .neumorphic-button-primary,
 html[data-app-theme="card-dark"] .neumorphic-button-primary {
-  background-color: #465E78;
-  color: #F4F7FB;
-  box-shadow: 0 6px 14px rgba(3, 5, 9, 0.78), -2px -2px 5px rgba(46, 56, 74, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  background-color: #E4E7EC;
+  color: #15181E;
+  box-shadow: 0 6px 14px rgba(3, 5, 9, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
 .card-theme-dark .neumorphic-button-primary:hover,
 html[data-app-theme="card-dark"] .neumorphic-button-primary:hover {
-  background-color: #526D8A;
-  box-shadow: 0 8px 18px rgba(2, 4, 8, 0.84), -2px -2px 6px rgba(52, 63, 82, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  background-color: #F0F2F6;
+  box-shadow: 0 8px 18px rgba(2, 4, 8, 0.84), inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 .card-theme-dark select option,
 html[data-app-theme="card-dark"] select option {
-  background-color: #1A1E26;
-  color: #E6ECF5;
+  background-color: #1A1D23;
+  color: #ECEEF2;
 }
 
 /* Suppress native mobile / WebKit video placeholder and play buttons */
