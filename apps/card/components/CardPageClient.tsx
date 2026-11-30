@@ -26,7 +26,7 @@ import {
   Power,
 } from 'lucide-react';
 import { Link, useRouter } from '@/i18n/routing';
-import { cn, isTauriBuild } from '@/lib/utils';
+import { checkIsTauriMobile, cn, isTauriBuild } from '@/lib/utils';
 import { useAutoPlay } from '@haveabreak/utils/hooks/useAutoPlay';
 import StackCard, { StackCardHandle } from '@haveabreak/ui/components/StackCard';
 import PullToRefresh from '@haveabreak/ui/components/PullToRefresh';
@@ -65,6 +65,7 @@ export default function CardPageClient() {
 
   const [showUI, setShowUI] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isTauriMobile] = useState(() => checkIsTauriMobile());
   const [refreshSeed, setRefreshSeed] = useState(0);
   const uiTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const t = useTranslations();
@@ -337,25 +338,27 @@ export default function CardPageClient() {
             </AnimatePresence>
           </div>
 
-          <button
-            type="button"
-            data-no-pull
-            onClick={toggleFullscreen}
-            aria-label="Toggle Fullscreen"
-            title="Toggle Fullscreen"
-            className={cn(
-              'w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer',
-              isFullscreen
-                ? 'bg-accent text-white shadow-extruded-sm'
-                : 'neumorphic-button text-fg-muted hover:text-fg-primary',
-            )}
-          >
-            {isFullscreen ? (
-              <Minimize2 className="w-4 h-4" />
-            ) : (
-              <Maximize2 className="w-4 h-4" />
-            )}
-          </button>
+          {!isTauriMobile && (
+            <button
+              type="button"
+              data-no-pull
+              onClick={toggleFullscreen}
+              aria-label="Toggle Fullscreen"
+              title="Toggle Fullscreen"
+              className={cn(
+                '[.is-tauri-mobile_&]:hidden w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer',
+                isFullscreen
+                  ? 'bg-accent text-white shadow-extruded-sm'
+                  : 'neumorphic-button text-fg-muted hover:text-fg-primary',
+              )}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="w-4 h-4" />
+              ) : (
+                <Maximize2 className="w-4 h-4" />
+              )}
+            </button>
+          )}
         </div>
       </motion.header>
 
@@ -382,7 +385,7 @@ export default function CardPageClient() {
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => toggleAutoPlay(containerRef)}
+                  onClick={() => toggleAutoPlay(isTauriMobile ? undefined : containerRef)}
                   aria-label={isAutoPlaying ? 'Pause' : 'Auto Play'}
                   title={isAutoPlaying ? 'Pause' : 'Auto Play'}
                   className={cn(

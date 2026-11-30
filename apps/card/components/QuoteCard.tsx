@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { QuoteWithBook } from '@haveabreak/card/types';
 import { useVibrantCoverPalette } from '@haveabreak/card/utils/coverPalette';
+import { getMatteWallTextureUrl } from '@haveabreak/card/utils/wallTexture';
 import { useRouter } from '@/i18n/routing';
 import { useTranslations } from 'next-intl';
 import {
@@ -43,6 +44,10 @@ export default function QuoteCard({
 
   const palette = useVibrantCoverPalette(book.cover, `${book.id}-${book.title}`);
   const isIlluminated = isActive && isLampOn;
+  const wallTextureUrl = useMemo(
+    () => (typeof window !== 'undefined' ? getMatteWallTextureUrl() : ''),
+    [],
+  );
 
   const textStageRef = useRef<HTMLDivElement | null>(null);
   const paragraphRef = useRef<HTMLParagraphElement | null>(null);
@@ -89,64 +94,120 @@ export default function QuoteCard({
     <div
       onClick={onClick}
       style={{
-        background: `linear-gradient(180deg, ${palette.highlight} 0%, ${palette.primary} 48%, ${palette.secondary} 100%)`,
+        background: `linear-gradient(180deg, ${palette.wallShadow} 0%, ${palette.wallDeep} 100%)`,
       }}
       className={`${
         fillContainer
           ? 'w-full h-full'
-          : `w-full max-w-lg md:max-w-xl lg:max-w-2xl mx-auto shadow-[0_28px_60px_-12px_rgba(0,0,0,0.65)] ${
+          : `w-full max-w-lg md:max-w-xl lg:max-w-2xl mx-auto shadow-[0_28px_60px_-12px_rgba(0,0,0,0.72)] ${
               isFullscreen
                 ? 'h-full min-h-0 max-h-[68vh] md:max-h-[72vh]'
                 : 'max-h-[56vh] md:max-h-[60vh]'
             } ${onClick ? 'hover:scale-[1.015]' : ''}`
-      } ${
-        isIlluminated ? 'brightness-100 saturate-100' : 'brightness-[0.70] saturate-[0.88]'
-      } relative isolate flex flex-col p-5 sm:p-8 md:p-9 rounded-[28px] sm:rounded-[32px] text-white overflow-hidden select-none transition-[background,filter,transform] duration-500 ${
+      } relative isolate flex flex-col p-5 sm:p-8 md:p-9 rounded-[28px] sm:rounded-[32px] text-white overflow-hidden select-none transition-[background,transform] duration-500 ${
         onClick ? 'cursor-pointer' : ''
       }`}
     >
-      {/* Top Crown Illumination Where the Museum Daylight-Ivory Beam Hits the Card */}
+      {/* Matte Gallery Wall Diffuse Scattering & Mineral Plaster Texture:
+          - ZERO central conic crease (which previously caused a brushed-metal cylinder glint!)
+          - Flat-topped cone mask + broadblurred Lambertian diffuse pool
+          - Top-lit mineral wall plaster micro-grain revealed where the spotlight hits */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 z-[1] pointer-events-none overflow-hidden"
+        className="absolute inset-0 z-[1] pointer-events-none overflow-hidden rounded-[inherit]"
       >
+        {/* Base subtle mineral plaster grain across the entire matte wall */}
+        {wallTextureUrl && (
+          <div
+            className="absolute inset-0 opacity-35"
+            style={{
+              backgroundImage: `url(${wallTextureUrl})`,
+              backgroundRepeat: 'repeat',
+              backgroundSize: '128px 128px',
+            }}
+          />
+        )}
+
+        {/* Lambertian Diffuse Spotlight Zone (fades out when lamp is off; gentle spill on side cards) */}
         <div
           className={`absolute inset-0 transition-opacity duration-500 ${
-            isIlluminated ? 'opacity-100' : 'opacity-0'
+            isIlluminated
+              ? 'opacity-100'
+              : isLampOn && !isActive
+                ? 'opacity-40'
+                : 'opacity-0'
           }`}
-          style={{
-            background:
-              'radial-gradient(ellipse 88% 54% at 50% -12%, rgba(255, 255, 255, 0.26) 0%, rgba(248, 250, 255, 0.08) 46%, rgba(255, 255, 255, 0) 78%)',
-          }}
-        />
-        <div
-          className={`absolute top-0 left-[8%] right-[8%] h-px bg-gradient-to-r from-transparent via-white/60 to-transparent transition-opacity duration-500 ${
-            isIlluminated ? 'opacity-100' : 'opacity-0'
-          }`}
-        />
+        >
+          {/* Outer cone mask wrapper (separate from inner blur so CSS blur never eats mask opacity!) */}
+          <div
+            className="absolute inset-0"
+            style={{
+              WebkitMaskImage:
+                'conic-gradient(from 0deg at 50% -26%, transparent 0deg, transparent 122deg, rgba(0,0,0,0.5) 136deg, #000 148deg, #000 212deg, rgba(0,0,0,0.5) 224deg, transparent 238deg, transparent 360deg)',
+              maskImage:
+                'conic-gradient(from 0deg at 50% -26%, transparent 0deg, transparent 122deg, rgba(0,0,0,0.5) 136deg, #000 148deg, #000 212deg, rgba(0,0,0,0.5) 224deg, transparent 238deg, transparent 360deg)',
+            }}
+          >
+            <div
+              className="absolute -inset-6 blur-xl"
+              style={{
+                background: `radial-gradient(ellipse 92% 84% at 50% 50%, ${palette.wallCore} 0%, ${palette.wallCore} 34%, ${palette.wallLit} 68%, ${palette.wallConeEdge} 92%, transparent 100%)`,
+              }}
+            />
+          </div>
 
-        <div className="absolute inset-0 rounded-[28px] sm:rounded-[32px] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]" />
+          {/* Soft powdery diffuse pool centered behind the quote paragraph */}
+          <div
+            className="absolute -inset-4 blur-lg"
+            style={{
+              background: `radial-gradient(ellipse 74% 58% at 50% 56%, ${palette.wallHotspot} 0%, ${palette.wallHotspot} 26%, ${palette.wallPool} 62%, transparent 92%)`,
+            }}
+          />
+
+          {/* Raking spotlight reveals fine chalk-matte wall plaster tooth inside the lit pool */}
+          {wallTextureUrl && (
+            <div
+              className="absolute inset-0 opacity-75"
+              style={{
+                backgroundImage: `url(${wallTextureUrl})`,
+                backgroundRepeat: 'repeat',
+                backgroundSize: '128px 128px',
+                WebkitMaskImage:
+                  'radial-gradient(ellipse 82% 72% at 50% 54%, #000 0%, rgba(0,0,0,0.6) 58%, transparent 94%)',
+                maskImage:
+                  'radial-gradient(ellipse 82% 72% at 50% 54%, #000 0%, rgba(0,0,0,0.6) 58%, transparent 94%)',
+              }}
+            />
+          )}
+        </div>
+
+        {/* Soft matte edge definition (zero black vignette!) */}
+        <div className="absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-white/[0.08]" />
       </div>
 
-      {/* Book Info Header */}
+      {/* Book Info Header (sits in the narrower upper neck of the beam) */}
       <div
         onClick={(e) => {
           e.stopPropagation();
           router.push(`/card/library/detail?bookId=${book.id}`);
         }}
-        className="relative z-10 flex items-center gap-4 pb-3.5 mb-3.5 border-b border-white/14 cursor-pointer group shrink-0"
+        className={`relative z-10 flex items-center gap-4 pb-3.5 mb-3.5 cursor-pointer group shrink-0 transition-opacity duration-500 ${
+          isIlluminated ? 'opacity-95' : isLampOn && !isActive ? 'opacity-75' : 'opacity-58'
+        }`}
       >
         <BookCover
           src={book.cover}
           alt={book.title}
-          className="w-15 h-22 sm:w-[74px] sm:h-[104px] flex-shrink-0 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-[1.03]"
+          className={`w-15 h-22 sm:w-[74px] sm:h-[104px] flex-shrink-0 transition-all duration-500 group-hover:-translate-y-0.5 group-hover:scale-[1.03] ${
+            isIlluminated ? 'brightness-100' : 'brightness-[0.82]'
+          }`}
         />
 
         <div className="flex flex-col justify-center min-w-0 flex-1">
-          <h3 className="text-lg sm:text-xl font-bold text-white leading-snug mb-1 font-title tracking-wide group-hover:opacity-90 transition-opacity line-clamp-2">
+          <h3 className="text-lg sm:text-xl font-bold text-white/92 leading-snug mb-1 font-title tracking-wide group-hover:text-white transition-colors line-clamp-2">
             {book.title}
           </h3>
-          <p className="text-xs sm:text-sm text-white/75 font-normal truncate">
+          <p className="text-xs sm:text-sm text-white/68 font-normal truncate">
             {book.author}
             {t('card.authorSuffix')}
             {book.translator
@@ -160,17 +221,24 @@ export default function QuoteCard({
                   backgroundColor: palette.badgeBg,
                   color: palette.badgeText,
                 }}
-                className="text-[10px] px-2.5 py-0.5 rounded-md bg-white/20 text-white/95 border border-white/20 backdrop-blur-xs font-semibold tracking-wider truncate max-w-full"
+                className="text-[10px] px-2.5 py-0.5 rounded-md border border-white/12 font-semibold tracking-wider truncate max-w-full"
               >
                 {book.publisher}
               </span>
             </div>
           )}
         </div>
+
+        {/* Matte subtle divider fading into the shadowed left & right edges */}
+        <div className="absolute bottom-0 inset-x-0 h-px bg-gradient-to-r from-white/[0.02] via-white/12 to-white/[0.02]" />
       </div>
 
-      {/* Quote Body with Dynamic Exact-Fit Multi-Line Ellipsis */}
-      <div className="relative z-10 flex-1 flex flex-col overflow-hidden min-h-0">
+      {/* Quote Body: Matte Silkscreened Wall Typography */}
+      <div
+        className={`relative z-10 flex-1 flex flex-col overflow-hidden min-h-0 transition-opacity duration-500 ${
+          isIlluminated ? 'opacity-100' : isLampOn && !isActive ? 'opacity-72' : 'opacity-52'
+        }`}
+      >
         {(chapter || page) && (
           <QuoteMetadata
             chapter={chapter}
@@ -192,10 +260,15 @@ export default function QuoteCard({
                   fill="currentColor"
                   strokeWidth={0}
                   style={{ color: palette.accentSoft }}
-                  className="text-white/75 rotate-180 w-5 h-5 sm:w-6 sm:h-6"
+                  className="text-white/80 rotate-180 w-5 h-5 sm:w-6 sm:h-6 transition-colors duration-500"
                 />
               </span>
-              <p className="text-base sm:text-[19px] text-white/95 leading-[1.8] tracking-[0.015em] font-body indent-7 sm:indent-9">
+              <p
+                style={{
+                  textShadow: '0 1px 1px rgba(0, 0, 0, 0.14)',
+                }}
+                className="text-base sm:text-[19px] text-[#F3F4EF] leading-[1.8] tracking-[0.015em] font-body indent-7 sm:indent-9"
+              >
                 {content}
               </p>
             </div>
@@ -206,7 +279,7 @@ export default function QuoteCard({
                   fill="currentColor"
                   strokeWidth={0}
                   style={{ color: palette.accentSoft }}
-                  className="text-white/75 rotate-180 w-4 h-4 sm:w-5 sm:h-5 transition-colors duration-500"
+                  className="text-white/80 rotate-180 w-4 h-4 sm:w-5 sm:h-5 transition-colors duration-500"
                 />
               </span>
               <p
@@ -216,8 +289,9 @@ export default function QuoteCard({
                   WebkitBoxOrient: 'vertical',
                   WebkitLineClamp: clampLines,
                   overflow: 'hidden',
+                  textShadow: '0 1px 1px rgba(0, 0, 0, 0.14)',
                 }}
-                className="text-[15px] sm:text-[18px] text-white/95 leading-[1.75] tracking-[0.015em] font-body indent-6 sm:indent-8 break-words"
+                className="text-[15px] sm:text-[18px] text-[#F3F4EF] leading-[1.75] tracking-[0.015em] font-body indent-6 sm:indent-8 break-words"
               >
                 {content}
               </p>

@@ -111,6 +111,9 @@ export default async function RootLayout({
           __html: `
           if (typeof window !== 'undefined' && (window.__TAURI_INTERNALS__ || window.__TAURI__)) {
             document.documentElement.classList.add('is-tauri');
+            if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')) {
+              document.documentElement.classList.add('is-tauri-mobile');
+            }
           }
         `}} />
       </head>

@@ -4,11 +4,23 @@ import { useEffect, useState } from 'react';
 import { isTauriBuild } from '@/lib/utils';
 
 export interface VibrantPalette {
-  /** Douban-style top sunlit matte color, e.g. hsl(149, 28%, 38%) */
+  /** Deepest corner shadow of the painted gallery wall, e.g. hsl(155, 52%, 9%) */
+  wallDeep: string;
+  /** Unlit dark gallery wall base color, e.g. hsl(155, 50%, 13%) */
+  wallShadow: string;
+  /** Soft diagonal outer penumbra of the spotlight cone */
+  wallConeEdge: string;
+  /** Illuminated body of the spotlight cone on the wall */
+  wallLit: string;
+  /** Central axis of the spotlight cone */
+  wallCore: string;
+  /** Outer elliptical light pool around the quote text */
+  wallPool: string;
+  /** Vivid spotlight hotspot directly behind the quote words */
+  wallHotspot: string;
+  /** Legacy compatibility aliases */
   highlight: string;
-  /** Douban-style main body matte color, e.g. hsl(149, 29%, 34%) */
   primary: string;
-  /** Grounded lower matte shade of the exact same hue, e.g. hsl(149, 30%, 29%) */
   secondary: string;
   /** Book-specific luminous tint for quote mark & metadata dot */
   accentSoft: string;
@@ -20,7 +32,7 @@ export interface VibrantPalette {
   stageGlow: string;
 }
 
-const STORAGE_CACHE_KEY = 'card_cover_palettes_douban_v3';
+const STORAGE_CACHE_KEY = 'card_cover_palettes_gallery_v7';
 
 // Refined Douban-style fallback hues when cover is unavailable
 const FALLBACK_HUES = [149, 208, 14, 182, 348, 32, 224, 165, 258, 95];
@@ -32,6 +44,13 @@ function isCompletePalette(v: unknown): v is VibrantPalette {
   if (!v || typeof v !== 'object') return false;
   const p = v as Partial<VibrantPalette>;
   return !!(
+    p.wallDeep &&
+    p.wallShadow &&
+    p.wallConeEdge &&
+    p.wallLit &&
+    p.wallCore &&
+    p.wallPool &&
+    p.wallHotspot &&
     p.highlight &&
     p.primary &&
     p.secondary &&
@@ -84,40 +103,70 @@ function hashSeedToHue(seed: string): number {
 }
 
 /**
- * Maps an extracted hue & saturation into Douban Movie's signature editorial matte color space:
- * - Saturation gently compressed to [24%, 38%] (or [8%, 14%] for true B&W covers)
- * - Lightness anchored around [33%, 36%] (like Perfect Days #3D6852 = hsl(149, 26%, 32%))
- *   with perceptual luminance compensation so yellow/green/cyan hues don't look washed out
- *   and deep blue/purple hues don't look too dark.
+ * Maps an extracted hue & saturation into a restrained Douban Morandi Matte + Gallery Spotlight palette:
+ * - Saturation strictly kept in the calm literary Morandi range [16%..28%] (with extra restraint on
+ *   red/orange/magenta hues like 《复活》 -> ~20% dusty rosewood, and green/blue hues like Perfect Days -> ~26% sage)
+ * - Unlit wall corners (`wallDeep` / `wallShadow`): deep muted gallery shadow (L = 12%..17%)
+ * - Quote hotspot (`wallPool` -> `wallHotspot`): softly illuminated matte wall (L = 40%..46%, slightly lower S
+ *   where neutral spotlight light mixes with matte wall paint)
  */
 function buildDoubanMattePalette(hue: number, sourceSat = 0.45): VibrantPalette {
   const h = ((Math.round(hue) % 360) + 360) % 360;
 
-  // Perceptual lightness balance across the hue wheel:
-  // Yellows/greens/cyans (50..190) are naturally bright -> slightly deeper L (32%..34%)
-  // Blues/indigos/purples (220..290) are naturally dark -> slightly lifted L (36%..39%)
-  let baseLight = 35;
+  // Airy, inviting gallery wall lightness (NEVER oppressive/black!):
+  // Shadowed outer wall stays at a pleasant Douban matte L ~ 26%..30%,
+  // while the spotlighted quote zone lifts cleanly to L ~ 45%..51%.
+  let litLight = 47;
+  let shadowLight = 28;
   if (h >= 55 && h <= 185) {
-    baseLight = 33;
+    litLight = 44;
+    shadowLight = 26;
   } else if (h >= 215 && h <= 295) {
-    baseLight = 37;
+    litLight = 49;
+    shadowLight = 30;
   }
 
   const isNeutralCover = sourceSat < 0.08;
-  const sat = isNeutralCover
-    ? 10
-    : Math.round(25 + Math.min(1, sourceSat / 0.75) * 13); // 25%..38%
+  const satRatio = Math.min(1, sourceSat / 0.75);
 
-  const accentSat = isNeutralCover ? 16 : 82;
+  let litSat: number;
+  if (isNeutralCover) {
+    litSat = 9;
+  } else if (h <= 32 || h >= 328) {
+    litSat = Math.round(20 + satRatio * 7); // 20%..27% warm dusty rosewood
+  } else if (h > 32 && h < 95) {
+    litSat = Math.round(20 + satRatio * 8); // 20%..28% warm sage-ochre
+  } else {
+    litSat = Math.round(24 + satRatio * 10); // 24%..34% fresh Douban sage / slate
+  }
+
+  const shadowSat = isNeutralCover ? 8 : Math.max(16, litSat - 2);
+  const hotspotSat = isNeutralCover ? 8 : Math.max(18, litSat - 2);
+  const accentSat = isNeutralCover ? 16 : Math.min(54, litSat + 20);
+
+  const wallDeep = `hsl(${h}, ${shadowSat}%, ${shadowLight - 2}%)`;
+  const wallShadow = `hsl(${h}, ${shadowSat}%, ${shadowLight}%)`;
+  const wallConeEdge = `hsla(${h}, ${litSat}%, ${litLight - 9}%, 0.75)`;
+  const wallLit = `hsla(${h}, ${litSat}%, ${litLight - 2}%, 0.94)`;
+  const wallCore = `hsla(${h}, ${hotspotSat}%, ${litLight + 2}%, 0.97)`;
+  const wallPool = `hsla(${h}, ${hotspotSat}%, ${litLight + 2}%, 0.62)`;
+  const wallHotspot = `hsla(${h}, ${hotspotSat}%, ${litLight + 6}%, 0.86)`;
 
   return {
-    highlight: `hsl(${h}, ${sat}%, ${baseLight + 4}%)`,
-    primary: `hsl(${h}, ${sat}%, ${baseLight}%)`,
-    secondary: `hsl(${h}, ${Math.min(42, sat + 2)}%, ${baseLight - 4}%)`,
-    accentSoft: `hsla(${h}, ${accentSat}%, 84%, 0.85)`,
-    badgeBg: `hsla(${h}, ${isNeutralCover ? 16 : 70}%, 88%, 0.22)`,
-    badgeText: `hsl(${h}, ${isNeutralCover ? 20 : 88}%, 93%)`,
-    stageGlow: `hsla(${h}, ${Math.min(48, sat + 10)}%, 46%, 0.22)`,
+    wallDeep,
+    wallShadow,
+    wallConeEdge,
+    wallLit,
+    wallCore,
+    wallPool,
+    wallHotspot,
+    highlight: `hsl(${h}, ${litSat}%, ${litLight + 2}%)`,
+    primary: `hsl(${h}, ${litSat}%, ${litLight - 4}%)`,
+    secondary: wallShadow,
+    accentSoft: `hsla(${h}, ${accentSat}%, 88%, 0.92)`,
+    badgeBg: `hsla(${h}, ${isNeutralCover ? 14 : 42}%, 90%, 0.20)`,
+    badgeText: `hsl(${h}, ${isNeutralCover ? 18 : 50}%, 95%)`,
+    stageGlow: `hsla(${h}, ${litSat}%, 46%, 0.18)`,
   };
 }
 

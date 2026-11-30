@@ -16,5 +16,12 @@ export const isTauri = typeof window !== 'undefined' && (window.__TAURI_INTERNAL
 
 export const isTauriBuild = process.env.NEXT_PUBLIC_TAURI_BUILD === 'true';
 
+export function checkIsTauriMobile(): boolean {
+  if (typeof window === 'undefined') return false;
+  const inTauri = isTauriBuild || Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__);
+  if (!inTauri) return false;
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+}
+
 export * from './subscriptionTypes';
 export * from './subscriptionEngine';

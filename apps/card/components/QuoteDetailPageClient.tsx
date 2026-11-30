@@ -16,6 +16,7 @@ import VolumetricSpotlight, {
 import { useVibrantCoverPalette } from '@haveabreak/card/utils/coverPalette';
 import { useSwipeNavigation } from '@haveabreak/utils/hooks/useSwipeNavigation';
 import { useAutoPlay } from '@haveabreak/utils/hooks/useAutoPlay';
+import { checkIsTauriMobile } from '@haveabreak/utils/lib/utils';
 
 function FullscreenQuoteContent() {
   const router = useRouter();
@@ -58,7 +59,9 @@ function FullscreenQuoteContent() {
     } catch {}
   };
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isTauriMobile] = useState(() => checkIsTauriMobile());
   const uiTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const isRouteActive = pathname.includes('/card/quotes/') && Boolean(quoteId);
 
   const handleNext = useCallback(() => {
     if (currentIndex < bookQuotes.length - 1) {
@@ -88,6 +91,11 @@ function FullscreenQuoteContent() {
   });
 
   useEffect(() => {
+    if (!isRouteActive) {
+      document.body.style.overflow = '';
+      return;
+    }
+
     document.body.style.overflow = 'hidden';
 
     const handleFullscreenChange = () => {
@@ -116,7 +124,7 @@ function FullscreenQuoteContent() {
       window.removeEventListener('touchstart', resetUITimer);
       if (uiTimeoutRef.current) clearTimeout(uiTimeoutRef.current);
     };
-  }, [isDragging]);
+  }, [isDragging, isRouteActive]);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -159,7 +167,7 @@ function FullscreenQuoteContent() {
     currentQuote ? `${currentQuote.book.id}-${currentQuote.book.title}` : 'default',
   );
 
-  if (!pathname.includes('/card/quotes/') || !quoteId) return null;
+  if (!isRouteActive) return null;
 
   if (!initialQuote || bookQuotes.length === 0) {
     return (
@@ -219,7 +227,7 @@ function FullscreenQuoteContent() {
             <LampCeiling className="w-4 h-4" />
           </button>
           <button
-            onClick={() => toggleAutoPlay(containerRef)}
+            onClick={() => toggleAutoPlay(isTauriMobile ? undefined : containerRef)}
             className={`w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer ${
               isAutoPlaying
                 ? 'bg-accent text-white shadow-extruded-sm'
@@ -229,17 +237,19 @@ function FullscreenQuoteContent() {
           >
             {isAutoPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
           </button>
-          <button
-            onClick={toggleFullscreen}
-            className={`w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer ${
-              isFullscreen
-                ? 'bg-accent text-white shadow-extruded-sm'
-                : 'neumorphic-button text-fg-primary'
-            }`}
-            title="Toggle Fullscreen"
-          >
-            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-          </button>
+          {!isTauriMobile && (
+            <button
+              onClick={toggleFullscreen}
+              className={`[.is-tauri-mobile_&]:hidden w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                isFullscreen
+                  ? 'bg-accent text-white shadow-extruded-sm'
+                  : 'neumorphic-button text-fg-primary'
+              }`}
+              title="Toggle Fullscreen"
+            >
+              {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+            </button>
+          )}
           <button
             onClick={handleClose}
             className="w-10 h-10 rounded-full neumorphic-button flex items-center justify-center text-fg-primary cursor-pointer"

@@ -30,14 +30,6 @@ interface DustMote {
   twinkleSpeed: number;
 }
 
-interface RayShaft {
-  angleOffset: number;
-  widthFactor: number;
-  alpha: number;
-  speed: number;
-  phase: number;
-}
-
 export interface VolumetricSpotlightProps {
   isOn?: boolean;
   lampStyle?: VintageLampStyle;
@@ -45,34 +37,24 @@ export interface VolumetricSpotlightProps {
   trackKey?: string | number;
 }
 
-const DUST_COUNT = 36;
+const DUST_COUNT = 20;
 
 function createDustMotes(): DustMote[] {
   const list: DustMote[] = [];
   for (let i = 0; i < DUST_COUNT; i += 1) {
     list.push({
-      x: 0.22 + Math.random() * 0.56,
-      y: 0.05 + Math.random() * 0.68,
-      vx: (Math.random() - 0.5) * 0.00015,
-      vy: -0.00007 - Math.random() * 0.00014,
-      radius: 0.7 + Math.random() * 1.35,
-      alpha: 0.3 + Math.random() * 0.55,
+      x: 0.28 + Math.random() * 0.44,
+      y: 0.04 + Math.random() * 0.42,
+      vx: (Math.random() - 0.5) * 0.00012,
+      vy: -0.00005 - Math.random() * 0.00011,
+      radius: 0.6 + Math.random() * 1.1,
+      alpha: 0.22 + Math.random() * 0.42,
       phase: Math.random() * Math.PI * 2,
-      twinkleSpeed: 0.7 + Math.random() * 1.5,
+      twinkleSpeed: 0.6 + Math.random() * 1.2,
     });
   }
   return list;
 }
-
-const RAY_SHAFTS: RayShaft[] = [
-  { angleOffset: -0.19, widthFactor: 0.09, alpha: 0.042, speed: 0.48, phase: 0.3 },
-  { angleOffset: -0.10, widthFactor: 0.12, alpha: 0.058, speed: 0.38, phase: 1.5 },
-  { angleOffset: -0.03, widthFactor: 0.15, alpha: 0.072, speed: 0.32, phase: 2.8 },
-  { angleOffset: 0.0, widthFactor: 0.18, alpha: 0.085, speed: 0.26, phase: 0.9 },
-  { angleOffset: 0.05, widthFactor: 0.13, alpha: 0.065, speed: 0.41, phase: 3.7 },
-  { angleOffset: 0.13, widthFactor: 0.11, alpha: 0.052, speed: 0.46, phase: 5.0 },
-  { angleOffset: 0.20, widthFactor: 0.08, alpha: 0.038, speed: 0.54, phase: 2.2 },
-];
 
 const LAMP_OPTICS: Record<
   VintageLampStyle,
@@ -384,83 +366,50 @@ export default function VolumetricSpotlight({
         const rimSin = Math.sin(totalAngle);
         const originX = pivotX - rimSin * distToRim;
         const originY = pivotY + rimCos * distToRim;
-        const leftRimX = originX - openingHalfW * rimCos;
-        const leftRimY = originY - openingHalfW * rimSin;
-        const rightRimX = originX + openingHalfW * rimCos;
-        const rightRimY = originY + openingHalfW * rimSin;
 
-        const beamLength = h * 0.86;
-        const halfSpread = Math.min(w * 0.44, 370);
-        // Clockwise (+totalAngle) tilts the bottom of the shade left (-X), aiming the beam left (-X)
+        const beamLength = h * 0.72;
+        // Match the ~30deg gallery cone angle painted onto QuoteCard
+        const halfSpread = Math.min(w * 0.48, beamLength * 0.58);
         const aimShiftX = -Math.sin(totalAngle) * beamLength * 0.65;
 
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
 
-        // 1. Soft Museum Daylight-Ivory Volumetric Cone emerging directly from the shade rim
-        const mainGrad = ctx.createRadialGradient(
+        // 1. Cohesive, Feather-Soft Atmospheric Air Cone (blurred so there are zero stepped edges!)
+        // Rendered at z-[5] BEHIND the z-10 QuoteCard so air haze only appears in the dark room
+        // above/around the card, while the card surface itself lights up natively.
+        ctx.save();
+        if ('filter' in ctx) {
+          ctx.filter = 'blur(14px)';
+        }
+        const topHalf = openingHalfW * 0.92;
+        const pLeftX = originX - topHalf * rimCos;
+        const pLeftY = originY - topHalf * rimSin;
+        const pRightX = originX + topHalf * rimCos;
+        const pRightY = originY + topHalf * rimSin;
+
+        const grad = ctx.createRadialGradient(
           originX,
           originY,
-          4,
-          originX + aimShiftX * 0.55,
-          originY + beamLength * 0.28,
-          beamLength * 0.82,
+          2,
+          originX + aimShiftX * 0.45,
+          originY + beamLength * 0.24,
+          beamLength * 0.76,
         );
-        mainGrad.addColorStop(0, `rgba(248, 250, 255, ${0.26 * powerLevel})`);
-        mainGrad.addColorStop(0.16, `rgba(244, 247, 252, ${0.15 * powerLevel})`);
-        mainGrad.addColorStop(0.50, `rgba(240, 244, 250, ${0.06 * powerLevel})`);
-        mainGrad.addColorStop(0.85, `rgba(238, 242, 250, ${0.014 * powerLevel})`);
-        mainGrad.addColorStop(1, 'rgba(238, 242, 250, 0)');
+        grad.addColorStop(0, `rgba(248, 250, 255, ${0.22 * powerLevel})`);
+        grad.addColorStop(0.22, `rgba(242, 246, 252, ${0.11 * powerLevel})`);
+        grad.addColorStop(0.58, `rgba(238, 243, 250, ${0.035 * powerLevel})`);
+        grad.addColorStop(1, 'rgba(238, 243, 250, 0)');
 
-        ctx.fillStyle = mainGrad;
+        ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.moveTo(leftRimX, leftRimY);
-        ctx.lineTo(rightRimX, rightRimY);
-        ctx.lineTo(originX + halfSpread * 1.24 + aimShiftX, originY + beamLength);
-        ctx.lineTo(originX - halfSpread * 1.24 + aimShiftX, originY + beamLength);
+        ctx.moveTo(pLeftX, pLeftY);
+        ctx.lineTo(pRightX, pRightY);
+        ctx.lineTo(originX + halfSpread + aimShiftX, originY + beamLength);
+        ctx.lineTo(originX - halfSpread + aimShiftX, originY + beamLength);
         ctx.closePath();
         ctx.fill();
-
-        // 2. Subtle Breathing Tyndall Light Shafts anchored inside the lamp shade opening
-        const shaftHalfTop = openingHalfW * 0.58;
-        const shaftLeftX = originX - shaftHalfTop * rimCos;
-        const shaftLeftY = originY - shaftHalfTop * rimSin;
-        const shaftRightX = originX + shaftHalfTop * rimCos;
-        const shaftRightY = originY + shaftHalfTop * rimSin;
-
-        for (let i = 0; i < RAY_SHAFTS.length; i += 1) {
-          const ray = RAY_SHAFTS[i];
-          const wave = prefersReducedMotion
-            ? 0
-            : Math.sin(t * ray.speed + ray.phase) * 0.018;
-          const rayAngle = -totalAngle + ray.angleOffset + wave;
-          const endCenterX = originX + Math.tan(rayAngle) * beamLength;
-          const endHalfW = halfSpread * ray.widthFactor;
-          const shimmer = prefersReducedMotion
-            ? 1
-            : 0.84 + 0.16 * Math.sin(t * (ray.speed * 1.3) + ray.phase * 1.6);
-          const alpha = ray.alpha * shimmer * powerLevel;
-
-          const shaftGrad = ctx.createLinearGradient(
-            originX,
-            originY,
-            endCenterX,
-            originY + beamLength * 0.86,
-          );
-          shaftGrad.addColorStop(0, `rgba(250, 252, 255, ${alpha * 0.95})`);
-          shaftGrad.addColorStop(0.28, `rgba(245, 248, 255, ${alpha * 0.82})`);
-          shaftGrad.addColorStop(0.7, `rgba(240, 244, 252, ${alpha * 0.26})`);
-          shaftGrad.addColorStop(1, 'rgba(240, 244, 252, 0)');
-
-          ctx.fillStyle = shaftGrad;
-          ctx.beginPath();
-          ctx.moveTo(shaftLeftX, shaftLeftY);
-          ctx.lineTo(shaftRightX, shaftRightY);
-          ctx.lineTo(endCenterX + endHalfW, originY + beamLength);
-          ctx.lineTo(endCenterX - endHalfW, originY + beamLength);
-          ctx.closePath();
-          ctx.fill();
-        }
+        ctx.restore();
 
         // 3. Delicate Silver-Ivory Dust Motes Drifting Through the Beam
         for (let i = 0; i < motes.length; i += 1) {
@@ -538,11 +487,11 @@ export default function VolumetricSpotlight({
         }}
       />
 
-      {/* Real-time 60fps Volumetric Tyndall Rays & Silver-Ivory Dust Motes */}
+      {/* Subtle Atmospheric Air Cone in the Dark Room (z-[5], behind QuoteCard z-10 so it NEVER washes out the card!) */}
       <canvas
         ref={canvasRef}
         aria-hidden="true"
-        className="fixed inset-0 pointer-events-none z-[15]"
+        className="fixed inset-0 pointer-events-none z-[5]"
       />
 
       {/* SINGLE Suspended Vintage Pendant Lamp on a 1px Braided Cord */}
