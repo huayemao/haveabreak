@@ -32,7 +32,7 @@ export default function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Skip all internal paths (_next) and static files
-    '/((?!_next|api|serwist|version|~offline|favicon.ico|manifest.webmanifest|sitemap.xml|robots.txt|.*icon\\.png).*)',
+    // Skip all internal paths (_next, _vercel, api, serwist) and any static file with an extension (e.g. sw.js, icons, fonts)
+    '/((?!_next|_vercel|api|serwist|version|~offline|.*\\..*).*)',
   ],
 };

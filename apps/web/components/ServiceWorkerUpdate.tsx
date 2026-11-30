@@ -24,6 +24,9 @@ export function ServiceWorkerUpdate() {
   useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
 
+    // Remember whether an existing SW already controlled this page on load.
+    // Prevents first-time SW installation + clientsClaim from forcing a page reload.
+    const hadControllerOnMount = Boolean(navigator.serviceWorker.controller);
     let toastShown = false;
 
     const showUpdateToast = () => {
@@ -71,7 +74,7 @@ export function ServiceWorkerUpdate() {
 
     let isRefreshing = false;
     const onControllerChange = () => {
-      if (isRefreshing) return;
+      if (!hadControllerOnMount || isRefreshing) return;
       isRefreshing = true;
       window.location.reload();
     };
@@ -85,16 +88,24 @@ export function ServiceWorkerUpdate() {
     };
 
     const trackWorker = (sw: ServiceWorker) => {
-      if (sw.state === 'installed') {
-        // A new SW is installed and waiting — the old one is still active.
-        waitingWorker = sw;
-        showUpdateToast();
+      if (sw.state === 'installed' && navigator.serviceWorker.controller) {
+        // Only show manual toast if SW actually stays waiting (not auto-skipWaiting)
+        setTimeout(() => {
+          if (sw.state === 'installed') {
+            waitingWorker = sw;
+            showUpdateToast();
+          }
+        }, 400);
         return;
       }
       sw.addEventListener('statechange', () => {
-        if (sw.state === 'installed') {
-          waitingWorker = sw;
-          showUpdateToast();
+        if (sw.state === 'installed' && navigator.serviceWorker.controller) {
+          setTimeout(() => {
+            if (sw.state === 'installed') {
+              waitingWorker = sw;
+              showUpdateToast();
+            }
+          }, 400);
         }
       });
     };

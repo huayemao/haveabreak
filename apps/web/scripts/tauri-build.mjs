@@ -63,25 +63,20 @@ async function main() {
   if (apiCopied) removeDir(apiDir);
   if (modalsCopied) removeDir(modalsDir);
 
-  console.log('\n2. Compiling Service Worker for Tauri...');
-  execSync('node scripts/build-sw.mjs', {
-    cwd: webDir,
-    stdio: 'inherit',
-  });
-
   try {
-    console.log('\n3. Building Next.js static export...');
+    console.log('\n2. Building Next.js static export...');
     execSync('npx cross-env TAURI_BUILD=true next build', {
       cwd: webDir,
       stdio: 'inherit',
     });
 
     const outDir = path.join(webDir, 'out');
-    const outSw = path.join(outDir, 'sw.js');
-    const publicSw = path.join(webDir, 'public', 'sw.js');
-    if (fs.existsSync(publicSw) && fs.existsSync(outDir)) {
-      fs.copyFileSync(publicSw, outSw);
-      console.log('Ensured sw.js copied to out/sw.js');
+    if (fs.existsSync(outDir)) {
+      console.log('\n3. Compiling Service Worker into out/sw.js for Tauri...');
+      execSync('node scripts/build-sw.mjs --outfile out/sw.js', {
+        cwd: webDir,
+        stdio: 'inherit',
+      });
     }
 
     const tauriApp = process.env.TAURI_APP;

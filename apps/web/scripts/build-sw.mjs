@@ -5,7 +5,11 @@ import { fileURLToPath } from 'url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 const swSrc = path.join(rootDir, 'app', 'sw.ts');
-const swDest = path.join(rootDir, 'public', 'sw.js');
+const outArgIndex = process.argv.indexOf('--outfile');
+const swDest =
+  outArgIndex !== -1 && process.argv[outArgIndex + 1]
+    ? path.resolve(rootDir, process.argv[outArgIndex + 1])
+    : path.join(rootDir, 'out', 'sw.js');
 
 async function build() {
   console.log('[SW Build] Bundling Service Worker with esbuild...');
@@ -20,7 +24,7 @@ async function build() {
     minify: isProd,
     sourcemap: !isProd,
   });
-  console.log('[SW Build] Successfully generated public/sw.js');
+  console.log(`[SW Build] Successfully generated ${path.relative(rootDir, swDest)}`);
 }
 
 build().catch((err) => {

@@ -25,6 +25,9 @@ const MEDIA_HOSTS = ['sns-img-hw.xhscdn.com', 'sns-bak-v1.xhscdn.com', 'picsum.p
 
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
+  precacheOptions: {
+    cleanupOutdatedCaches: true,
+  },
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,
@@ -37,6 +40,21 @@ const serwist = new Serwist({
           new ExpirationPlugin({
             maxEntries: 100,
             maxAgeSeconds: 60 * 60 * 24 * 30,
+          }),
+        ],
+      }),
+    },
+    {
+      matcher: ({ url }) => url.pathname.startsWith("/_next/static/"),
+      handler: new CacheFirst({
+        cacheName: "next-static",
+        plugins: [
+          new ExpirationPlugin({
+            maxEntries: 300,
+            maxAgeSeconds: 60 * 60 * 24 * 365,
+          }),
+          new CacheableResponsePlugin({
+            statuses: [200],
           }),
         ],
       }),
@@ -96,17 +114,27 @@ const serwist = new Serwist({
     },
     {
       matcher: ({ url }) => {
-        if (url.protocol === 'tauri:' || url.pathname.includes('__tauri') || url.pathname.includes('ipc')) {
+        if (
+          url.protocol === 'tauri:' ||
+          url.pathname.includes('__tauri') ||
+          url.pathname.includes('ipc') ||
+          url.pathname.startsWith('/serwist/') ||
+          url.pathname === '/sw.js'
+        ) {
           return false;
         }
         return true;
       },
-      handler: new CacheFirst({
+      handler: new NetworkFirst({
         cacheName: "others",
+        networkTimeoutSeconds: 3,
         plugins: [
           new ExpirationPlugin({
             maxEntries: 200,
-            maxAgeSeconds: 60 * 60 * 24 * 365,
+            maxAgeSeconds: 60 * 60 * 24 * 30,
+          }),
+          new CacheableResponsePlugin({
+            statuses: [200],
           }),
         ],
       }),
@@ -117,18 +145,24 @@ const serwist = new Serwist({
 serwist.addEventListeners();
 
 self.addEventListener('activate', (event) => {
+  const activePrecacheName = serwist.precacheStrategy.cacheName;
   event.waitUntil(
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames
           .filter((cacheName) => {
-            // 只清理动态内容缓存，保留静态资源（assets）
-            // 保留：assets (图片、视频、音频、字体)
-            return cacheName.startsWith('serwist-') || cacheName === 'api' || cacheName === 'pages' || cacheName === 'others';
+            // 绝不删除当前版本刚安装好的 Serwist precache 缓存和静态媒体资源（assets）
+            if (cacheName === activePrecacheName || cacheName === 'assets') {
+              return false;
+            }
+            return (
+              cacheName.startsWith('serwist-') ||
+              cacheName === 'api' ||
+              cacheName === 'pages' ||
+              cacheName === 'others'
+            );
           })
-          .map((cacheName) => {
-            return caches.delete(cacheName);
-          })
+          .map((cacheName) => caches.delete(cacheName))
       );
     })
   );

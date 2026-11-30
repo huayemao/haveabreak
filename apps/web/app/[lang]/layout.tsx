@@ -115,7 +115,7 @@ export default async function RootLayout({
         `}} />
       </head>
       <body suppressHydrationWarning className="bg-[#E0E5EC] text-slate-900 antialiased">
-        <SerwistProvider swUrl="/sw.js">
+        <SerwistProvider swUrl={isTauriBuild ? '/sw.js' : '/serwist/sw.js'}>
           <NextIntlClientProvider messages={messages}>
             {!isTauriBuild && (
               <ServiceWorkerUpdate />

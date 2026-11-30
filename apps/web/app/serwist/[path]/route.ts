@@ -6,6 +6,15 @@ const revision = spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf-8" }).
 export const { dynamic, dynamicParams, revalidate, generateStaticParams, GET } = createSerwistRoute({
   swSrc: "app/sw.ts",
   useNativeEsbuild: true,
-  // 这个不能加，会冲突
-  // additionalPrecacheEntries: [{ url: "/~offline", revision }],
+  globIgnores: [
+    "**/node_modules/**/*",
+    "public/sw*",
+    "public/swe-worker*",
+    "public/~offline",
+    "**/*.map",
+    "**/_clientMiddlewareManifest.js",
+    "**/_buildManifest.js",
+    "**/_ssgManifest.js",
+    "**/middleware-build-manifest.js",
+  ],
 });
