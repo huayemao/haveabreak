@@ -301,146 +301,147 @@ jobs:
             apps/${{ matrix.app }}/src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk
             apps/${{ matrix.app }}/src-tauri/gen/android/app/build/outputs/apk/universal/release/*.sig
 
-  build-ios:
-    name: Build iOS App (${{ matrix.app }})
-    runs-on: macos-latest
-    needs: get-release
-    strategy:
-      matrix:
-        app: [card, frame]
-      fail-fast: false
-
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v3
-        with:
-          version: 10
-
-      - name: Get pnpm store directory
-        shell: bash
-        run: |
-          echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
-
-      - name: Cache pnpm dependencies
-        uses: actions/cache@v4
-        with:
-          path: ${{ env.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-
-
-      - name: Install Dependencies
-        run: pnpm install
-
-      - name: Install macOS System Dependencies
-        run: |
-          brew install cmake
-
-      - name: Setup Rust Toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: stable
-          targets: aarch64-apple-ios, aarch64-apple-ios-sim, x86_64-apple-ios
-
-      - name: Cache Cargo Dependencies
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/bin/
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            apps/${{ matrix.app }}/src-tauri/target/
-          key: ${{ runner.os }}-cargo-ios-${{ matrix.app }}-${{ hashFiles('**/Cargo.toml') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-ios-${{ matrix.app }}-
-            ${{ runner.os }}-cargo-ios-
-
-      - name: Temporarily Hide Dynamic Folders for Static Export
-        shell: bash
-        run: |
-          mv apps/web/app/api apps/web/app/_api
-          mv "apps/web/app/[lang]/card/@modals" "apps/web/app/[lang]/card/_modals"
-
-      - name: Build Next.js Static Export
-        run: pnpm run build
-        env:
-          TAURI_BUILD: "true"
-          NEXT_TELEMETRY_DISABLED: 1
-
-      - name: Generate App Icons
-        working-directory: apps/${{ matrix.app }}/src-tauri
-        run: |
-          npx tauri icon ../../web/public/${{ matrix.app }}/icon.png
-
-      - name: Clean Out Directory for Current App (iOS)
-        shell: bash
-        run: |
-          APP_NAME="${{ matrix.app }}"
-          cd apps/web/out
-          
-          find . -maxdepth 1 -type d ! -name '.' ! -name '_next' ! -name 'static' ! -name '_not-found' ! -name '404' ! -name 'en' ! -name 'zh' ! -name 'de' ! -name 'es' ! -name 'fr' ! -name 'it' ! -name 'ja' ! -name 'ko' ! -name 'pt' ! -name 'ru' -exec rm -rf {} +
-          
-          for lang in en zh de es fr it ja ko pt ru; do
-            if [ -d "$lang" ]; then
-              find "$lang" -maxdepth 1 -type d ! -name "$lang" ! -name "$APP_NAME" -exec rm -rf {} +
-            fi
-          done
-
-      - name: Copy Index HTML to Out Directory (iOS)
-        shell: bash
-        run: |
-          APP_NAME="${{ matrix.app }}"
-          if [ "$APP_NAME" = "card" ]; then
-            TITLE="QuoteLite"
-            ROUTE="card"
-          elif [ "$APP_NAME" = "frame" ]; then
-            TITLE="HaveABreak Frame"
-            ROUTE="frame"
-          else
-            TITLE="HaveABreak Timer"
-            ROUTE="timer"
-          fi
-          sed -e "s/{{TITLE}}/$TITLE/g" -e "s/{{ROUTE}}/$ROUTE/g" scripts/tauri-index-template.html > apps/web/out/index.html
-
-      - name: Build Application (iOS)
-        working-directory: apps/${{ matrix.app }}/src-tauri
-        run: |
-          pnpm install
-          export CODE_SIGN_IDENTITY=""
-          export CODE_SIGNING_REQUIRED="NO"
-          export CODE_SIGNING_ALLOWED="NO"
-          pnpm tauri ios init
-          git checkout .
-          pnpm tauri ios build --no-sign
-        env:
-          CI: true
-          APPLE_DEVELOPMENT_TEAM: "12345ABCDE"
-          CODE_SIGNING_ALLOWED: "NO"
-          CODE_SIGN_IDENTITY: ""
-          CODE_SIGNING_REQUIRED: "NO"
-
-      - name: Upload iOS Artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: ios-ipa-${{ matrix.app }}
-          path: |
-            apps/${{ matrix.app }}/src-tauri/gen/apple/build/*/*.ipa
+  # build-ios:
+  #   name: Build iOS App (${{ matrix.app }})
+  #   runs-on: macos-latest
+  #   needs: get-release
+  #   strategy:
+  #     matrix:
+  #       app: [card, frame]
+  #     fail-fast: false
+  #
+  #   steps:
+  #     - name: Checkout Repository
+  #       uses: actions/checkout@v4
+  #
+  #     - name: Setup Node.js
+  #       uses: actions/setup-node@v4
+  #       with:
+  #         node-version: 20
+  #
+  #     - name: Install pnpm
+  #       uses: pnpm/action-setup@v3
+  #       with:
+  #         version: 10
+  #
+  #     - name: Get pnpm store directory
+  #       shell: bash
+  #       run: |
+  #         echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
+  #
+  #     - name: Cache pnpm dependencies
+  #       uses: actions/cache@v4
+  #       with:
+  #         path: ${{ env.STORE_PATH }}
+  #         key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+  #         restore-keys: |
+  #           ${{ runner.os }}-pnpm-store-
+  #
+  #     - name: Install Dependencies
+  #       run: pnpm install
+  #
+  #     - name: Install macOS System Dependencies
+  #       run: |
+  #         brew install cmake
+  #
+  #     - name: Setup Rust Toolchain
+  #       uses: dtolnay/rust-toolchain@stable
+  #       with:
+  #         toolchain: stable
+  #         targets: aarch64-apple-ios, aarch64-apple-ios-sim, x86_64-apple-ios
+  #
+  #     - name: Cache Cargo Dependencies
+  #       uses: actions/cache@v4
+  #       with:
+  #         path: |
+  #           ~/.cargo/bin/
+  #           ~/.cargo/registry/index/
+  #           ~/.cargo/registry/cache/
+  #           ~/.cargo/git/db/
+  #           apps/${{ matrix.app }}/src-tauri/target/
+  #         key: ${{ runner.os }}-cargo-ios-${{ matrix.app }}-${{ hashFiles('**/Cargo.toml') }}
+  #         restore-keys: |
+  #           ${{ runner.os }}-cargo-ios-${{ matrix.app }}-
+  #           ${{ runner.os }}-cargo-ios-
+  #
+  #     - name: Temporarily Hide Dynamic Folders for Static Export
+  #       shell: bash
+  #       run: |
+  #         mv apps/web/app/api apps/web/app/_api
+  #         mv "apps/web/app/[lang]/card/@modals" "apps/web/app/[lang]/card/_modals"
+  #
+  #     - name: Build Next.js Static Export
+  #       run: pnpm run build
+  #       env:
+  #         TAURI_BUILD: "true"
+  #         NEXT_TELEMETRY_DISABLED: 1
+  #
+  #     - name: Generate App Icons
+  #       working-directory: apps/${{ matrix.app }}/src-tauri
+  #       run: |
+  #         npx tauri icon ../../web/public/${{ matrix.app }}/icon.png
+  #
+  #     - name: Clean Out Directory for Current App (iOS)
+  #       shell: bash
+  #       run: |
+  #         APP_NAME="${{ matrix.app }}"
+  #         cd apps/web/out
+  #         
+  #         find . -maxdepth 1 -type d ! -name '.' ! -name '_next' ! -name 'static' ! -name '_not-found' ! -name '404' ! -name 'en' ! -name 'zh' ! -name 'de' ! -name 'es' ! -name 'fr' ! -name 'it' ! -name 'ja' ! -name 'ko' ! -name 'pt' ! -name 'ru' -exec rm -rf {} +
+  #         
+  #         for lang in en zh de es fr it ja ko pt ru; do
+  #           if [ -d "$lang" ]; then
+  #             find "$lang" -maxdepth 1 -type d ! -name "$lang" ! -name "$APP_NAME" -exec rm -rf {} +
+  #           fi
+  #         done
+  #
+  #     - name: Copy Index HTML to Out Directory (iOS)
+  #       shell: bash
+  #       run: |
+  #         APP_NAME="${{ matrix.app }}"
+  #         if [ "$APP_NAME" = "card" ]; then
+  #           TITLE="QuoteLite"
+  #           ROUTE="card"
+  #         elif [ "$APP_NAME" = "frame" ]; then
+  #           TITLE="HaveABreak Frame"
+  #           ROUTE="frame"
+  #         else
+  #           TITLE="HaveABreak Timer"
+  #           ROUTE="timer"
+  #         fi
+  #         sed -e "s/{{TITLE}}/$TITLE/g" -e "s/{{ROUTE}}/$ROUTE/g" scripts/tauri-index-template.html > apps/web/out/index.html
+  #
+  #     - name: Build Application (iOS)
+  #       working-directory: apps/${{ matrix.app }}/src-tauri
+  #       run: |
+  #         pnpm install
+  #         export CODE_SIGN_IDENTITY=""
+  #         export CODE_SIGNING_REQUIRED="NO"
+  #         export CODE_SIGNING_ALLOWED="NO"
+  #         pnpm tauri ios init
+  #         git checkout .
+  #         pnpm tauri ios build --no-sign
+  #       env:
+  #         CI: true
+  #         APPLE_DEVELOPMENT_TEAM: "12345ABCDE"
+  #         CODE_SIGNING_ALLOWED: "NO"
+  #         CODE_SIGN_IDENTITY: ""
+  #         CODE_SIGNING_REQUIRED: "NO"
+  #
+  #     - name: Upload iOS Artifacts
+  #       uses: actions/upload-artifact@v4
+  #       with:
+  #         name: ios-ipa-${{ matrix.app }}
+  #         path: |
+  #           apps/${{ matrix.app }}/src-tauri/gen/apple/build/*/*.ipa
 
   update-release:
     name: Update Release
     permissions:
       contents: write
     runs-on: ubuntu-latest
-    needs: [get-release, build-windows, build-android, build-ios]
+    # needs: [get-release, build-windows, build-android, build-ios]
+    needs: [get-release, build-windows, build-android]
 
     steps:
       - name: Checkout Repository
@@ -467,7 +468,7 @@ jobs:
             artifacts/**/*.exe
             artifacts/**/*.apk
             artifacts/**/*.sig
-            artifacts/**/*.ipa
+          # artifacts/**/*.ipa
           append_body: true
           body: |
             ## Downloads
@@ -482,10 +483,9 @@ jobs:
             - [Card APK](https://github.com/${{ github.repository }}/releases/download/${{ needs.get-release.outputs.release_tag }}/quotelite.apk)
             - [Frame APK](https://github.com/${{ github.repository }}/releases/download/${{ needs.get-release.outputs.release_tag }}/digital-frame.apk)
             - [Maoji APK](https://github.com/${{ github.repository }}/releases/download/${{ needs.get-release.outputs.release_tag }}/maoji.apk)
-            
-            ### iOS
-            - [Card IPA](https://github.com/${{ github.repository }}/releases/download/${{ needs.get-release.outputs.release_tag }}/quotelite.ipa)
-            - [Frame IPA](https://github.com/${{ github.repository }}/releases/download/${{ needs.get-release.outputs.release_tag }}/digital-frame.ipa)
+          # ### iOS
+          # - [Card IPA](https://github.com/${{ github.repository }}/releases/download/${{ needs.get-release.outputs.release_tag }}/quotelite.ipa)
+          # - [Frame IPA](https://github.com/${{ github.repository }}/releases/download/${{ needs.get-release.outputs.release_tag }}/digital-frame.ipa)
 
       - name: Update Release Body with Notes
         uses: actions/github-script@v7
@@ -518,8 +518,8 @@ jobs:
             const frameApk = findUrl(/^(digital-frame|haveabreak-frame).*\.apk$/i, 'digital-frame.apk');
             const maojiApk = findUrl(/^maoji.*\.apk$/i, 'maoji.apk');
 
-            const cardIpa = findUrl(/^quotelite.*\.ipa$/i, 'quotelite.ipa');
-            const frameIpa = findUrl(/^(digital-frame|haveabreak-frame).*\.ipa$/i, 'digital-frame.ipa');
+            // const cardIpa = findUrl(/^quotelite.*\.ipa$/i, 'quotelite.ipa');
+            // const frameIpa = findUrl(/^(digital-frame|haveabreak-frame).*\.ipa$/i, 'digital-frame.ipa');
 
             const notes = process.env.release_note.split(/\d+\.\s/).filter(Boolean);
             const formattedNotes = notes.map(note => `* ${note.trim()}`).join("\n");
@@ -535,10 +535,10 @@ jobs:
             body += `### Android\n`;
             body += `- [Card APK](${cardApk})\n`;
             body += `- [Frame APK](${frameApk})\n`;
-            body += `- [Maoji APK](${maojiApk})\n\n`;
-            body += `### iOS\n`;
-            body += `- [Card IPA](${cardIpa})\n`;
-            body += `- [Frame IPA](${frameIpa})\n`;
+            body += `- [Maoji APK](${maojiApk})\n`;
+            // body += `\n### iOS\n`;
+            // body += `- [Card IPA](${cardIpa})\n`;
+            // body += `- [Frame IPA](${frameIpa})\n`;
             
             console.log('Release body:', body);
             
