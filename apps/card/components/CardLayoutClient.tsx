@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useCardStore } from '@haveabreak/card/store';
 import { useEffect, Suspense } from 'react';
 import { Plus, Library, Sparkles, Settings } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { AnimatePresence } from 'motion/react';
 import NeumorphicBottomNav from '@haveabreak/ui/components/NeumorphicBottomNav';
 import { usePathname } from '@/i18n/routing';
 
@@ -24,9 +24,18 @@ export default function CardLayoutClient({
     loadData();
   }, [loadData]);
 
+  // Scope Dark Neumorphic theme exclusively to the Card app (including portaled menus/dialogs)
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute('data-app-theme', 'card-dark');
+    return () => {
+      root.removeAttribute('data-app-theme');
+    };
+  }, []);
+
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-bg-base flex items-center justify-center">
+      <div className="card-theme-dark min-h-screen bg-bg-base text-fg-primary flex items-center justify-center">
         <div className="text-center">
           <div className="w-12 h-12 border-4 border-accent border-t-transparent rounded-full animate-spin mx-auto mb-4" />
           <p className="text-fg-muted">{t('loading', { defaultValue: 'Loading...' })}</p>
@@ -63,7 +72,7 @@ export default function CardLayoutClient({
   ];
 
   return (
-    <div className={isFeedRoot ? 'bg-[#151922]' : 'bg-bg-base'}>
+    <div className="card-theme-dark min-h-screen bg-bg-base text-fg-primary">
       <main className={isFeedRoot ? 'h-full w-full' : 'h-full max-w-7xl mx-auto px-4'}>
         <Suspense fallback={null}>
           {children}
@@ -73,10 +82,7 @@ export default function CardLayoutClient({
         </AnimatePresence>
       </main>
 
-      <NeumorphicBottomNav
-        items={navItems}
-        variant={isFeedRoot ? 'spotlight' : 'neumorphic'}
-      />
+      <NeumorphicBottomNav items={navItems} />
     </div>
   );
 }

@@ -47,7 +47,6 @@ export interface StackCardProps<T> {
   swiperClassName?: string;
   slideClassName?: string;
   showControls?: boolean;
-  controlsVariant?: "light" | "dark";
   controlsClassName?: string;
   prevLabel?: string;
   nextLabel?: string;
@@ -141,7 +140,6 @@ function StackCardInner<T>(
     swiperClassName = "",
     slideClassName = "",
     showControls = true,
-    controlsVariant = "light",
     controlsClassName = "",
     prevLabel = "Previous",
     nextLabel = "Next",
@@ -378,7 +376,7 @@ function StackCardInner<T>(
 
       {showControls && (
         <div
-          className={`shrink-0 flex items-center justify-center gap-3 z-20 ${controlsClassName}`}
+          className={`shrink-0 flex items-center justify-center gap-1.5 sm:gap-2 px-2 py-1.5 rounded-full bg-bg-base shadow-extruded-sm border border-white/[0.04] z-20 ${controlsClassName}`}
         >
           <button
             type="button"
@@ -386,31 +384,19 @@ function StackCardInner<T>(
             disabled={items.length <= 1}
             aria-label={prevLabel}
             title={prevLabel}
-            className={`w-9 h-9 rounded-full flex items-center justify-center transition-all active:scale-95 disabled:opacity-30 cursor-pointer ${
-              controlsVariant === "dark"
-                ? "bg-white/10 hover:bg-white/18 border border-white/15 text-white/90 shadow-[0_6px_16px_rgba(0,0,0,0.35)] backdrop-blur-md"
-                : "bg-muted/40 hover:bg-muted/70 shadow-extruded-sm active:shadow-inset border border-white/20 text-fg-primary"
-            }`}
+            className="w-8 h-8 rounded-full bg-bg-base text-fg-muted hover:text-fg-primary shadow-extruded-sm active:shadow-inset flex items-center justify-center transition-all active:scale-95 disabled:opacity-30 cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
 
-          <div
-            className={`min-w-[72px] text-center font-mono text-xs tracking-[0.2em] ${
-              controlsVariant === "dark" ? "text-white/55" : "text-fg-muted"
-            }`}
-          >
-            <span
-              className={`font-semibold ${
-                controlsVariant === "dark" ? "text-white/95" : "text-fg-primary"
-              }`}
-            >
+          <div className="min-w-[52px] px-1 text-center font-mono text-[11px] tracking-[0.14em] text-fg-muted">
+            <span className="font-semibold text-fg-primary">
               {String(realActiveIndex + 1).padStart(
                 Math.max(2, String(items.length).length),
                 "0",
               )}
             </span>
-            <span className="mx-1.5 opacity-40">/</span>
+            <span className="mx-1 opacity-35">/</span>
             <span>
               {String(items.length).padStart(
                 Math.max(2, String(items.length).length),
@@ -425,22 +411,14 @@ function StackCardInner<T>(
             disabled={items.length <= 1}
             aria-label={nextLabel}
             title={nextLabel}
-            className={`w-9 h-9 rounded-full flex items-center justify-center transition-all active:scale-95 disabled:opacity-30 cursor-pointer ${
-              controlsVariant === "dark"
-                ? "bg-white/10 hover:bg-white/18 border border-white/15 text-white/90 shadow-[0_6px_16px_rgba(0,0,0,0.35)] backdrop-blur-md"
-                : "bg-muted/40 hover:bg-muted/70 shadow-extruded-sm active:shadow-inset border border-white/20 text-fg-primary"
-            }`}
+            className="w-8 h-8 rounded-full bg-bg-base text-fg-muted hover:text-fg-primary shadow-extruded-sm active:shadow-inset flex items-center justify-center transition-all active:scale-95 disabled:opacity-30 cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
 
           {extraControls && (
             <>
-              <div
-                className={`w-px h-4 mx-0.5 ${
-                  controlsVariant === "dark" ? "bg-white/20" : "bg-fg-muted/20"
-                }`}
-              />
+              <div className="w-px h-4 bg-fg-muted/15 mx-0.5" />
               {extraControls}
             </>
           )}

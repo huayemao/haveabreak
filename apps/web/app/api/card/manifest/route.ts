@@ -16,8 +16,8 @@ export async function GET(request: NextRequest) {
     start_url: '/card',
     scope: '/',
     display: 'standalone',
-    background_color: '#E0E5EC',
-    theme_color: '#E0E5EC',
+    background_color: '#1A1E26',
+    theme_color: '#1A1E26',
     icons: [
       {
         src: '/api/card/icon?size=192',

@@ -1,11 +1,32 @@
+# Dependencies
 node_modules/
+
+# Next.js / Frontend Build & Cache
 .next/
-coverage/
-.DS_Store
-*.log
-.env*
-!.env.example
 out/
-# Serwist
+dist/
+build/
+coverage/
+.turbo/
+.vercel/
+*.tsbuildinfo
+
+# Tauri / Rust / Mobile Build Artifacts
+target/
+**/src-tauri/target/
+**/src-tauri/gen/schemas/
+**/src-tauri/WixTools/
+apps/web/app/_api/
+apps/web/app/[lang]/card/_modals/
+
+# Serwist / PWA Workers
 **/public/sw*
 **/public/swe-worker*
+
+# Logs, Env & OS
+*.log
+.DS_Store
+Thumbs.db
+.env*
+!.env.example
+

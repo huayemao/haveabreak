@@ -83,8 +83,8 @@ function TabsList({ className, variant, children, ...props }: TabsListProps) {
     <div 
       className={cn(tabsListVariants({ variant }), className)} 
       style={{
-        background: '#E0E5EC',
-        boxShadow: '9px 9px 16px rgba(163, 177, 198, 0.6), -9px -9px 16px rgba(255, 255, 255, 0.5)',
+        background: 'var(--color-bg-base)',
+        boxShadow: 'var(--neu-shadow-extruded)',
       }}
       {...props}
     >
@@ -107,10 +107,10 @@ function TabsTrigger({ className, size, value, children, ...props }: TabsTrigger
       onClick={() => context.onValueChange(value)}
       data-state={isActive ? "active" : "inactive"}
       style={{
-        background: isActive ? '#6C63FF' : 'transparent',
-        color: isActive ? '#FFFFFF' : '#3D4852',
+        background: isActive ? 'var(--color-accent)' : 'transparent',
+        color: isActive ? '#FFFFFF' : 'var(--color-fg-primary)',
         boxShadow: isActive 
-          ? 'inset 3px 3px 6px rgba(163, 177, 198, 0.6), inset -3px -3px 6px rgba(255, 255, 255, 0.3)' 
+          ? 'var(--neu-shadow-inset-sm)' 
           : 'none',
       }}
       {...props}

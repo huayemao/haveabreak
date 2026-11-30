@@ -94,9 +94,11 @@ async function main() {
         maoji: '猫记',
       };
       const title = appTitles[tauriApp] || 'HaveABreak';
+      const bgColor = tauriApp === 'card' ? '#1A1E26' : '#E0E5EC';
       const html = fs
         .readFileSync(templatePath, 'utf8')
         .replace(/\{\{TITLE\}\}/g, title)
+        .replace(/\{\{BG_COLOR\}\}/g, bgColor)
         .replace(/\{\{ROUTE\}\}/g, tauriApp);
       fs.writeFileSync(path.join(outDir, 'index.html'), html, 'utf8');
       console.log(`Generated out/index.html for Tauri app: ${tauriApp}`);

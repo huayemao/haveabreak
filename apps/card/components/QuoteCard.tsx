@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { QuoteWithBook } from '@haveabreak/card/types';
 import { useVibrantCoverPalette } from '@haveabreak/card/utils/coverPalette';
 import { useRouter } from '@/i18n/routing';
@@ -44,6 +44,33 @@ export default function QuoteCard({
   const palette = useVibrantCoverPalette(book.cover, `${book.id}-${book.title}`);
   const isIlluminated = isActive && isLampOn;
 
+  const textStageRef = useRef<HTMLDivElement | null>(null);
+  const paragraphRef = useRef<HTMLParagraphElement | null>(null);
+  const [clampLines, setClampLines] = useState(4);
+
+  // Dynamically calculate the exact number of whole lines that fit in the card body
+  // so overflowing quotes ALWAYS display a clean "..." ellipsis without half-sliced lines.
+  useEffect(() => {
+    if (isFullscreen) return;
+    const stageEl = textStageRef.current;
+    const pEl = paragraphRef.current;
+    if (!stageEl || !pEl) return;
+
+    const updateClamp = () => {
+      const availableH = stageEl.clientHeight;
+      if (availableH <= 0) return;
+      const computed = window.getComputedStyle(pEl);
+      const lineH = parseFloat(computed.lineHeight) || 28;
+      const fittingLines = Math.max(2, Math.floor(availableH / lineH));
+      setClampLines((prev) => (prev !== fittingLines ? fittingLines : prev));
+    };
+
+    updateClamp();
+    const ro = new ResizeObserver(updateClamp);
+    ro.observe(stageEl);
+    return () => ro.disconnect();
+  }, [isFullscreen, chapter, page]);
+
   const handleEdit = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (onEdit && card.id) {
@@ -73,12 +100,12 @@ export default function QuoteCard({
                 : 'max-h-[56vh] md:max-h-[60vh]'
             } ${onClick ? 'hover:scale-[1.015]' : ''}`
       } ${
-        isIlluminated ? 'brightness-100 saturate-100' : 'brightness-[0.68] saturate-[0.88]'
+        isIlluminated ? 'brightness-100 saturate-100' : 'brightness-[0.70] saturate-[0.88]'
       } relative isolate flex flex-col p-5 sm:p-8 md:p-9 rounded-[28px] sm:rounded-[32px] text-white overflow-hidden select-none transition-[background,filter,transform] duration-500 ${
         onClick ? 'cursor-pointer' : ''
       }`}
     >
-      {/* Top Crown Illumination Where the Overhead Spotlight Beam Hits the Card */}
+      {/* Top Crown Illumination Where the Museum Daylight-Ivory Beam Hits the Card */}
       <div
         aria-hidden="true"
         className="absolute inset-0 z-[1] pointer-events-none overflow-hidden"
@@ -89,16 +116,16 @@ export default function QuoteCard({
           }`}
           style={{
             background:
-              'radial-gradient(ellipse 88% 54% at 50% -12%, rgba(255, 248, 220, 0.34) 0%, rgba(255, 244, 205, 0.11) 46%, rgba(255, 255, 255, 0) 78%)',
+              'radial-gradient(ellipse 88% 54% at 50% -12%, rgba(255, 255, 255, 0.26) 0%, rgba(248, 250, 255, 0.08) 46%, rgba(255, 255, 255, 0) 78%)',
           }}
         />
         <div
-          className={`absolute top-0 left-[8%] right-[8%] h-[1.5px] bg-gradient-to-r from-transparent via-amber-100/80 to-transparent transition-opacity duration-500 ${
+          className={`absolute top-0 left-[8%] right-[8%] h-px bg-gradient-to-r from-transparent via-white/60 to-transparent transition-opacity duration-500 ${
             isIlluminated ? 'opacity-100' : 'opacity-0'
           }`}
         />
 
-        <div className="absolute inset-0 rounded-[28px] sm:rounded-[32px] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]" />
+        <div className="absolute inset-0 rounded-[28px] sm:rounded-[32px] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]" />
       </div>
 
       {/* Book Info Header */}
@@ -107,12 +134,12 @@ export default function QuoteCard({
           e.stopPropagation();
           router.push(`/card/library/detail?bookId=${book.id}`);
         }}
-        className="relative z-10 flex items-center gap-4 pb-4 mb-4 border-b border-white/14 cursor-pointer group shrink-0"
+        className="relative z-10 flex items-center gap-4 pb-3.5 mb-3.5 border-b border-white/14 cursor-pointer group shrink-0"
       >
         <BookCover
           src={book.cover}
           alt={book.title}
-          className="w-16 h-24 sm:w-[76px] sm:h-[108px] flex-shrink-0 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-[1.03]"
+          className="w-15 h-22 sm:w-[74px] sm:h-[104px] flex-shrink-0 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-[1.03]"
         />
 
         <div className="flex flex-col justify-center min-w-0 flex-1">
@@ -127,7 +154,7 @@ export default function QuoteCard({
               : ''}
           </p>
           {book.publisher && (
-            <div className="mt-2.5 flex">
+            <div className="mt-2 flex">
               <span
                 style={{
                   backgroundColor: palette.badgeBg,
@@ -142,36 +169,60 @@ export default function QuoteCard({
         </div>
       </div>
 
-      {/* Quote Body */}
-      <div className="relative z-10 flex-1 flex flex-col justify-center overflow-hidden min-h-0">
+      {/* Quote Body with Dynamic Exact-Fit Multi-Line Ellipsis */}
+      <div className="relative z-10 flex-1 flex flex-col overflow-hidden min-h-0">
         {(chapter || page) && (
           <QuoteMetadata
             chapter={chapter}
             page={page}
             variant="spotlight"
             accentColor={palette.accentSoft}
-            className="mb-3 shrink-0"
+            className="mb-2.5 shrink-0"
           />
         )}
 
         <div
-          className={`relative ${
-            isFullscreen
-              ? 'overflow-y-auto custom-scrollbar pr-1 max-h-[50vh] sm:max-h-[55vh]'
-              : 'line-clamp-6 sm:line-clamp-7'
-          }`}
+          ref={textStageRef}
+          className="relative flex-1 min-h-0 flex items-center overflow-hidden"
         >
-          <span className="absolute top-1 left-0 w-7 h-7 sm:w-8 sm:h-8 pointer-events-none">
-            <Quote
-              fill="currentColor"
-              strokeWidth={0}
-              style={{ color: palette.accentSoft }}
-              className="text-white/75 rotate-180 w-5 h-5 sm:w-6 sm:h-6 transition-colors duration-500"
-            />
-          </span>
-          <p className="text-base sm:text-[19px] text-white/95 leading-[1.8] tracking-[0.015em] font-body pl-7 sm:pl-10">
-            {content}
-          </p>
+          {isFullscreen ? (
+            <div className="relative w-full max-h-full overflow-y-auto custom-scrollbar pr-1">
+              <span className="absolute top-1 left-0 w-7 h-7 sm:w-8 sm:h-8 pointer-events-none">
+                <Quote
+                  fill="currentColor"
+                  strokeWidth={0}
+                  style={{ color: palette.accentSoft }}
+                  className="text-white/75 rotate-180 w-5 h-5 sm:w-6 sm:h-6"
+                />
+              </span>
+              <p className="text-base sm:text-[19px] text-white/95 leading-[1.8] tracking-[0.015em] font-body indent-7 sm:indent-9">
+                {content}
+              </p>
+            </div>
+          ) : (
+            <div className="relative w-full">
+              <span className="absolute top-1 left-0 w-6 h-6 sm:w-7 sm:h-7 pointer-events-none">
+                <Quote
+                  fill="currentColor"
+                  strokeWidth={0}
+                  style={{ color: palette.accentSoft }}
+                  className="text-white/75 rotate-180 w-4 h-4 sm:w-5 sm:h-5 transition-colors duration-500"
+                />
+              </span>
+              <p
+                ref={paragraphRef}
+                style={{
+                  display: '-webkit-box',
+                  WebkitBoxOrient: 'vertical',
+                  WebkitLineClamp: clampLines,
+                  overflow: 'hidden',
+                }}
+                className="text-[15px] sm:text-[18px] text-white/95 leading-[1.75] tracking-[0.015em] font-body indent-6 sm:indent-8 break-words"
+              >
+                {content}
+              </p>
+            </div>
+          )}
         </div>
       </div>
 

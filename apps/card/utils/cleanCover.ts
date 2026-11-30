@@ -30,21 +30,6 @@ function isFloodWhite(r: number, g: number, b: number): boolean {
   return minC >= 224 && maxC - minC <= 24;
 }
 
-function canvasToObjectUrl(canvas: HTMLCanvasElement): Promise<string> {
-  return new Promise((resolve) => {
-    canvas.toBlob(
-      (blob) => {
-        if (blob) {
-          resolve(URL.createObjectURL(blob));
-        } else {
-          resolve(canvas.toDataURL('image/png'));
-        }
-      },
-      'image/png',
-    );
-  });
-}
-
 async function removeOuterWhiteBackdrop(
   img: HTMLImageElement,
   originalSrc: string,
@@ -302,9 +287,10 @@ async function removeOuterWhiteBackdrop(
   }
   outCtx.drawImage(canvas, minX, minY, cropW, cropH, 0, 0, cropW, cropH);
 
-  const objectUrl = await canvasToObjectUrl(outCanvas);
+  // Use PNG data URL so Tauri WebViews (Windows/Android/iOS) never block blob: origins under CSP
+  const dataUrl = outCanvas.toDataURL('image/png');
   return {
-    src: objectUrl,
+    src: dataUrl,
     isSilhouette,
     wasCleaned: true,
   };
@@ -314,10 +300,6 @@ function storeCleanResult(key: string, result: CleanCoverResult) {
   if (cleanCache.size >= CACHE_LIMIT) {
     const oldestKey = cleanCache.keys().next().value;
     if (oldestKey) {
-      const oldVal = cleanCache.get(oldestKey);
-      if (oldVal?.wasCleaned && oldVal.src.startsWith('blob:')) {
-        URL.revokeObjectURL(oldVal.src);
-      }
       cleanCache.delete(oldestKey);
     }
   }

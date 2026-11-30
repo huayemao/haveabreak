@@ -22,8 +22,8 @@ function Switch({
         className
       )}
       style={{
-        background: '#E0E5EC',
-        boxShadow: 'inset 6px 6px 10px rgba(163, 177, 198, 0.6), inset -6px -6px 10px rgba(255, 255, 255, 0.5)',
+        background: 'var(--color-bg-base)',
+        boxShadow: 'var(--neu-shadow-inset)',
       }}
       {...props}
     >
@@ -33,10 +33,10 @@ function Switch({
           "pointer-events-none block rounded-full ring-0 transition-all duration-200",
           size === "default" && "size-4 data-checked:translate-x-[calc(100%-2px)] data-unchecked:translate-x-0",
           size === "sm" && "size-3 data-checked:translate-x-[calc(100%-2px)] data-unchecked:translate-x-0",
-          "data-unchecked:bg-[#E0E5EC] data-checked:bg-primary"
+          "data-unchecked:bg-bg-base data-checked:bg-primary"
         )}
         style={{
-          boxShadow: '5px 5px 10px rgba(163, 177, 198, 0.6), -5px -5px 10px rgba(255, 255, 255, 0.5)',
+          boxShadow: 'var(--neu-shadow-extruded-sm)',
         }}
       />
     </SwitchPrimitive.Root>

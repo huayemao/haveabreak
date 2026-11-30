@@ -16,17 +16,16 @@ const Slider = React.forwardRef<
     {...props}
   >
     <SliderPrimitive.Track className="relative h-2 w-full rounded-full" style={{
-      background: '#E0E5EC',
-      boxShadow: 'inset 6px 6px 10px rgba(163, 177, 198, 0.6), inset -6px -6px 10px rgba(255, 255, 255, 0.5)',
+      background: 'var(--color-bg-base)',
+      boxShadow: 'var(--neu-shadow-inset)',
     }}>
       <SliderPrimitive.Range className="absolute h-full rounded-full" style={{
-        background: '#6C63FF',
-        boxShadow: '3px 3px 6px rgba(163, 177, 198, 0.4), -3px -3px 6px rgba(255, 255, 255, 0.3)',
+        background: 'var(--color-accent)',
       }} />
     </SliderPrimitive.Track>
     <SliderPrimitive.Thumb className="block w-5 h-5 rounded-full border-0 cursor-pointer transition-all duration-200 hover:scale-110 active:scale-95" style={{
-      background: '#E0E5EC',
-      boxShadow: '5px 5px 10px rgba(163, 177, 198, 0.6), -5px -5px 10px rgba(255, 255, 255, 0.5)',
+      background: 'var(--color-bg-base)',
+      boxShadow: 'var(--neu-shadow-extruded-sm)',
     }} />
   </SliderPrimitive.Root>
 ))

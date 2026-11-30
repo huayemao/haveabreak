@@ -252,9 +252,9 @@ export function loadCoverImageForCanvas(coverUrl: string): Promise<HTMLImageElem
   if (existing) return existing;
 
   const promise = (async () => {
+    // 1. Direct load for data: URLs or CORS-enabled image CDNs
     try {
       const directImg = await loadImageWithCors(coverUrl);
-      // Probe 1 pixel to ensure canvas is not CORS-tainted
       const probe = document.createElement('canvas');
       probe.width = 1;
       probe.height = 1;
@@ -263,12 +263,31 @@ export function loadCoverImageForCanvas(coverUrl: string): Promise<HTMLImageElem
       ctx?.getImageData(0, 0, 1, 1);
       return directImg;
     } catch {
-      if (!isTauriBuild && /^https?:\/\//i.test(coverUrl)) {
-        const proxyUrl = `/api/card/cover-proxy?url=${encodeURIComponent(coverUrl)}`;
-        return loadImageWithCors(proxyUrl);
-      }
-      throw new Error('Unable to load untainted cover image');
+      // Fall through to native Tauri IPC or Web same-origin proxy
     }
+
+    const isTauriRuntime =
+      typeof window !== 'undefined' &&
+      ('__TAURI_INTERNALS__' in window || '__TAURI__' in window);
+
+    // 2. Native Tauri Rust command (bypasses WebView CORS on desktop & mobile)
+    if (isTauriRuntime && /^https?:\/\//i.test(coverUrl)) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        const dataUrl = await invoke<string>('fetch_cover_data_url', { url: coverUrl });
+        return await loadImageWithCors(dataUrl);
+      } catch {
+        // Fall through if dev server also has /api/card/cover-proxy
+      }
+    }
+
+    // 3. Same-origin Next.js cover proxy in Web / PWA / Tauri dev mode
+    if (!isTauriBuild && /^https?:\/\//i.test(coverUrl)) {
+      const proxyUrl = `/api/card/cover-proxy?url=${encodeURIComponent(coverUrl)}`;
+      return loadImageWithCors(proxyUrl);
+    }
+
+    throw new Error('Unable to load untainted cover image');
   })();
 
   promise.catch(() => {

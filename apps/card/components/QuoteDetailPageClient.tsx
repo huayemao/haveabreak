@@ -4,10 +4,15 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { usePathname } from 'i18n/routing';
 import { useCardStore, selectQuotesWithBooks } from '@haveabreak/card/store';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, ChevronUp, ChevronDown, Maximize2, Minimize2, Play, Pause, Lightbulb } from 'lucide-react';
+import { X, Maximize2, Minimize2, Play, Pause, LampCeiling } from 'lucide-react';
 import { useEffect, useState, useRef, useCallback, Suspense } from 'react';
 import QuoteCard from './QuoteCard';
-import VolumetricSpotlight from './VolumetricSpotlight';
+import VolumetricSpotlight, {
+  LAMP_ON_STORAGE_KEY,
+  LAMP_STORAGE_KEY,
+  VINTAGE_LAMP_OPTIONS,
+  VintageLampStyle,
+} from './VolumetricSpotlight';
 import { useVibrantCoverPalette } from '@haveabreak/card/utils/coverPalette';
 import { useSwipeNavigation } from '@haveabreak/utils/hooks/useSwipeNavigation';
 import { useAutoPlay } from '@haveabreak/utils/hooks/useAutoPlay';
@@ -30,8 +35,28 @@ function FullscreenQuoteContent() {
 
   const initialIndex = bookQuotes.findIndex(q => q.id === quoteId);
   const [currentIndex, setCurrentIndex] = useState(initialIndex !== -1 ? initialIndex : 0);
-  const [isLampOn, setIsLampOn] = useState(true);
+  const [isLampOn, setIsLampOn] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return window.localStorage.getItem(LAMP_ON_STORAGE_KEY) !== 'false';
+  });
+  const [lampStyle, setLampStyle] = useState<VintageLampStyle>(() => {
+    if (typeof window === 'undefined') return 'banker';
+    const saved = window.localStorage.getItem(LAMP_STORAGE_KEY) as VintageLampStyle | null;
+    if (saved && VINTAGE_LAMP_OPTIONS.some((o) => o.id === saved)) return saved;
+    return 'banker';
+  });
   const [showUI, setShowUI] = useState(true);
+
+  const cycleLampStyle = () => {
+    const idx = VINTAGE_LAMP_OPTIONS.findIndex((o) => o.id === lampStyle);
+    const next = VINTAGE_LAMP_OPTIONS[(idx + 1) % VINTAGE_LAMP_OPTIONS.length].id;
+    setLampStyle(next);
+    setIsLampOn(true);
+    try {
+      window.localStorage.setItem(LAMP_STORAGE_KEY, next);
+      window.localStorage.setItem(LAMP_ON_STORAGE_KEY, 'true');
+    } catch {}
+  };
   const [isFullscreen, setIsFullscreen] = useState(false);
   const uiTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -142,9 +167,9 @@ function FullscreenQuoteContent() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 bg-[#151922] flex items-center justify-center z-[100]"
+        className="card-theme-dark fixed inset-0 bg-bg-base flex items-center justify-center z-[100]"
       >
-        <p className="text-white/60">Quote not found</p>
+        <p className="text-fg-muted">Quote not found</p>
       </motion.div>
     );
   }
@@ -155,12 +180,13 @@ function FullscreenQuoteContent() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-[#151922] z-[100] flex flex-col touch-none"
+      className="card-theme-dark fixed inset-0 bg-bg-base text-fg-primary z-[100] flex flex-col touch-none"
       style={{ paddingTop: 'env(safe-area-inset-top)' }}
     >
-      {/* 3D Pendant Spotlight + Volumetric Tyndall Rays & Floating Dust Motes */}
+      {/* Single Vintage Pendant Lamp + Volumetric Daylight-Ivory Rays & Dust Motes */}
       <VolumetricSpotlight
         isOn={isLampOn}
+        lampStyle={lampStyle}
         accentGlow={activePalette.stageGlow}
         trackKey={currentIndex}
       />
@@ -172,43 +198,51 @@ function FullscreenQuoteContent() {
         className="relative z-40 flex items-center justify-between px-6 sm:px-8 pt-6 pb-2"
       >
         <div className="flex flex-col">
-          <span className="text-[10px] font-bold text-amber-200/80 uppercase tracking-[0.2em] mb-1">
+          <span className="text-[10px] font-bold text-accent uppercase tracking-[0.2em] mb-1">
             Book Collection
           </span>
-          <h2 className="text-lg font-bold text-white/95 line-clamp-1 max-w-[180px] sm:max-w-md">
+          <h2 className="text-lg font-bold text-fg-primary line-clamp-1 max-w-[180px] sm:max-w-md">
             {currentQuote.book.title}
           </h2>
         </div>
 
         <div className="flex gap-2.5">
           <button
-            onClick={() => setIsLampOn((v) => !v)}
-            className={`w-10 h-10 rounded-full border backdrop-blur-md flex items-center justify-center hover:scale-105 active:scale-95 transition-all cursor-pointer ${
-              isLampOn
-                ? 'bg-amber-400/20 border-amber-300/45 text-amber-200'
-                : 'bg-white/10 hover:bg-white/18 border-white/15 text-white/55'
-            }`}
-            title={isLampOn ? 'Turn off spotlight' : 'Turn on spotlight'}
+            onClick={cycleLampStyle}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setIsLampOn((v) => !v);
+            }}
+            className="w-10 h-10 rounded-full neumorphic-button flex items-center justify-center text-fg-primary cursor-pointer"
+            title="Switch Vintage Lamp"
           >
-            <Lightbulb className="w-4 h-4" />
+            <LampCeiling className="w-4 h-4" />
           </button>
           <button
             onClick={() => toggleAutoPlay(containerRef)}
-            className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 backdrop-blur-md text-white/90 flex items-center justify-center hover:scale-105 active:scale-95 transition-all cursor-pointer"
+            className={`w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+              isAutoPlaying
+                ? 'bg-accent text-white shadow-extruded-sm'
+                : 'neumorphic-button text-fg-primary'
+            }`}
             title={isAutoPlaying ? 'Pause' : 'Auto Play'}
           >
             {isAutoPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
           </button>
           <button
             onClick={toggleFullscreen}
-            className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 backdrop-blur-md text-white/90 flex items-center justify-center hover:scale-105 active:scale-95 transition-all cursor-pointer"
+            className={`w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+              isFullscreen
+                ? 'bg-accent text-white shadow-extruded-sm'
+                : 'neumorphic-button text-fg-primary'
+            }`}
             title="Toggle Fullscreen"
           >
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </button>
           <button
             onClick={handleClose}
-            className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 backdrop-blur-md text-white/90 flex items-center justify-center hover:scale-105 active:scale-95 transition-all cursor-pointer"
+            className="w-10 h-10 rounded-full neumorphic-button flex items-center justify-center text-fg-primary cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -256,12 +290,12 @@ function FullscreenQuoteContent() {
             <div
               key={index}
               className={`h-1 rounded-full transition-all duration-300 ${
-                index === currentIndex ? 'w-6 bg-amber-300' : 'w-1.5 bg-white/25'
+                index === currentIndex ? 'w-6 bg-accent' : 'w-1.5 bg-fg-muted/25'
               }`}
             />
           ))}
         </div>
-        <span className="text-[10px] font-bold text-white/55 uppercase tracking-widest">
+        <span className="text-[10px] font-bold text-fg-muted uppercase tracking-widest">
           {currentIndex + 1} / {bookQuotes.length}
         </span>
       </motion.div>

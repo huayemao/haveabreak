@@ -88,7 +88,7 @@ export default function InstallPrompt({ appId = '' }: InstallPromptProps) {
           transition={{ duration: 0.2, ease: 'easeOut' }}
           className={cn(
             'fixed left-4 right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] sm:bottom-6 sm:left-auto sm:right-6 sm:w-80 z-[95]',
-            'bg-bg-base/95 backdrop-blur-xl shadow-extruded border border-white/40 p-4 rounded-2xl'
+            'bg-bg-base/95 backdrop-blur-xl shadow-extruded border border-[var(--neu-border)] p-4 rounded-2xl'
           )}
         >
           <div className="flex items-start gap-3">
