@@ -4,10 +4,11 @@ export interface UseSwipeNavigationOptions {
   onNext?: () => void;
   onPrev?: () => void;
   threshold?: number;
+  axis?: 'x' | 'y';
 }
 
 export function useSwipeNavigation(options: UseSwipeNavigationOptions = {}) {
-  const { onNext, onPrev, threshold = 80 } = options;
+  const { onNext, onPrev, threshold = 60, axis = 'y' } = options;
   const [isDragging, setIsDragging] = useState(false);
 
   const onDragStart = useCallback(() => {
@@ -17,13 +18,16 @@ export function useSwipeNavigation(options: UseSwipeNavigationOptions = {}) {
   const onDragEnd = useCallback(
     (_event: any, info: any) => {
       setIsDragging(false);
-      if (info.offset.y < -threshold) {
+      const offset = axis === 'x' ? info.offset.x : info.offset.y;
+      const velocity = axis === 'x' ? info.velocity.x : info.velocity.y;
+
+      if (offset < -threshold || (offset < -20 && velocity < -420)) {
         onNext?.();
-      } else if (info.offset.y > threshold) {
+      } else if (offset > threshold || (offset > 20 && velocity > 420)) {
         onPrev?.();
       }
     },
-    [onNext, onPrev, threshold]
+    [axis, onNext, onPrev, threshold]
   );
 
   const onKeyDown = useCallback(
@@ -46,15 +50,19 @@ export function useSwipeNavigation(options: UseSwipeNavigationOptions = {}) {
     [onNext, onPrev]
   );
 
+  const dragConstraints =
+    axis === 'x' ? { left: 0, right: 0 } : { top: 0, bottom: 0 };
+
   return {
     isDragging,
     onDragStart,
     onDragEnd,
     onKeyDown,
     dragProps: {
-      drag: 'y' as const,
-      dragConstraints: { top: 0, bottom: 0 },
-      dragElastic: 0.1,
+      drag: axis,
+      dragDirectionLock: true,
+      dragConstraints,
+      dragElastic: 0.16,
       onDragStart,
       onDragEnd,
       tabIndex: 0,
