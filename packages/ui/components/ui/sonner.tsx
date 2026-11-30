@@ -10,7 +10,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4 text-[#38B2AC]" />,
-        info: <InfoIcon className="size-4 text-[#6C63FF]" />,
+        info: <InfoIcon className="size-4 text-accent" />,
         warning: <TriangleAlertIcon className="size-4 text-amber-500" />,
         error: <OctagonXIcon className="size-4 text-red-400" />,
         loading: <Loader2Icon className="size-4 text-[#6B7280] animate-spin" />,

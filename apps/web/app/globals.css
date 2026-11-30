@@ -197,9 +197,9 @@ html[data-app-theme="card-dark"] {
   --color-bg-base: #1A1E26;
   --color-fg-primary: #E6ECF5;
   --color-fg-muted: #8A96AA;
-  --color-accent: #7870FF;
-  --color-accent-light: #948EFF;
-  --color-accent-sec: #38B2AC;
+  --color-accent: #465E78;
+  --color-accent-light: #90ABC6;
+  --color-accent-sec: #4B7A78;
 
   --color-background: #1A1E26;
   --color-foreground: #E6ECF5;
@@ -207,6 +207,12 @@ html[data-app-theme="card-dark"] {
   --color-card-foreground: #E6ECF5;
   --color-popover: #1E232D;
   --color-popover-foreground: #E6ECF5;
+  --color-primary: #465E78;
+  --color-primary-foreground: #F4F7FB;
+  --color-accent-foreground: #F4F7FB;
+  --color-ring: #6E8BA8;
+  --color-sidebar-primary: #465E78;
+  --color-sidebar-ring: #6E8BA8;
   --color-secondary: #212631;
   --color-secondary-foreground: #E6ECF5;
   --color-muted: #212631;
@@ -218,6 +224,11 @@ html[data-app-theme="card-dark"] {
   --card-foreground: #E6ECF5;
   --popover: #1E232D;
   --popover-foreground: #E6ECF5;
+  --primary: #465E78;
+  --primary-foreground: #F4F7FB;
+  --accent: #465E78;
+  --accent-foreground: #F4F7FB;
+  --ring: #6E8BA8;
   --secondary: #212631;
   --secondary-foreground: #E6ECF5;
   --muted: #212631;
@@ -240,9 +251,21 @@ html[data-app-theme="card-dark"] {
   --shadow-inset-sm: var(--neu-shadow-inset-sm);
 }
 
+.card-theme-dark .text-accent,
+html[data-app-theme="card-dark"] .text-accent {
+  color: var(--color-accent-light);
+}
+
+.card-theme-dark .hover\:text-accent:hover,
+html[data-app-theme="card-dark"] .hover\:text-accent:hover,
+.card-theme-dark .group:hover .group-hover\:text-accent,
+html[data-app-theme="card-dark"] .group:hover .group-hover\:text-accent {
+  color: var(--color-accent-light);
+}
+
 .card-theme-dark .bg-accent.shadow-extruded-sm:not(:active),
 html[data-app-theme="card-dark"] .bg-accent.shadow-extruded-sm:not(:active) {
-  --tw-shadow: 0 5px 12px rgba(3, 5, 9, 0.72), 0 2px 8px rgba(108, 99, 255, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  --tw-shadow: 0 5px 12px rgba(3, 5, 9, 0.78), -1px -1px 4px rgba(46, 56, 74, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
 html[data-app-theme="card-dark"] body {
@@ -287,15 +310,15 @@ html[data-app-theme="card-dark"] .neumorphic-button:active {
 
 .card-theme-dark .neumorphic-button-primary,
 html[data-app-theme="card-dark"] .neumorphic-button-primary {
-  background-color: #6C63FF;
-  color: #FFFFFF;
-  box-shadow: 0 6px 14px rgba(3, 5, 9, 0.74), 0 2px 10px rgba(108, 99, 255, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  background-color: #465E78;
+  color: #F4F7FB;
+  box-shadow: 0 6px 14px rgba(3, 5, 9, 0.78), -2px -2px 5px rgba(46, 56, 74, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
 .card-theme-dark .neumorphic-button-primary:hover,
 html[data-app-theme="card-dark"] .neumorphic-button-primary:hover {
-  background-color: #7870FF;
-  box-shadow: 0 8px 18px rgba(2, 4, 8, 0.8), 0 3px 12px rgba(120, 112, 255, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  background-color: #526D8A;
+  box-shadow: 0 8px 18px rgba(2, 4, 8, 0.84), -2px -2px 6px rgba(52, 63, 82, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
 .card-theme-dark select option,
@@ -308,14 +331,16 @@ html[data-app-theme="card-dark"] select option {
 video::-webkit-media-controls {
   display: none !important;
 }
+
 video::-webkit-media-controls-start-playback-button {
   display: none !important;
   -webkit-appearance: none !important;
 }
+
 video::-webkit-media-controls-enclosure {
   display: none !important;
 }
+
 video::-webkit-media-controls-panel {
   display: none !important;
 }
-
