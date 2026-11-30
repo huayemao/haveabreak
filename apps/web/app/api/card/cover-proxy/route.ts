@@ -33,6 +33,16 @@ function isDisallowedHost(hostname: string): boolean {
   return false;
 }
 
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Timing-Allow-Origin': '*',
+};
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
 export async function GET(request: NextRequest) {
   const rawUrl = request.nextUrl.searchParams.get('url');
   if (!rawUrl) {
@@ -80,6 +90,7 @@ export async function GET(request: NextRequest) {
     return new NextResponse(arrayBuffer, {
       status: 200,
       headers: {
+        ...CORS_HEADERS,
         'Content-Type': contentType,
         'Cache-Control': 'public, max-age=604800, immutable',
       },

@@ -65,6 +65,10 @@ const serwist = new Serwist({
         if (url.protocol === 'tauri:' || url.pathname.includes('__tauri') || url.pathname.includes('ipc')) {
           return false;
         }
+        // Never serve cached opaque (`status: 0`) image responses to cross-origin `mode: 'cors'` canvas fetches!
+        if (request.mode === 'cors' && url.origin !== self.location.origin) {
+          return false;
+        }
 
         const isMediaDest =
           request.destination === 'image' ||
@@ -113,7 +117,7 @@ const serwist = new Serwist({
       }),
     },
     {
-      matcher: ({ url }) => {
+      matcher: ({ request, url }) => {
         if (
           url.protocol === 'tauri:' ||
           url.pathname.includes('__tauri') ||
@@ -121,6 +125,9 @@ const serwist = new Serwist({
           url.pathname.startsWith('/serwist/') ||
           url.pathname === '/sw.js'
         ) {
+          return false;
+        }
+        if (request.mode === 'cors' && url.origin !== self.location.origin) {
           return false;
         }
         return true;

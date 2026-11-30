@@ -281,62 +281,122 @@ function extractCoverThemeColor(img: HTMLImageElement): { hue: number; sat: numb
 }
 
 const imagePromiseCache = new Map<string, Promise<HTMLImageElement>>();
+const PROD_WEB_ORIGIN =
+  process.env.NEXT_PUBLIC_BASE_URL || 'https://break.white-noise.online';
 
-function loadImageWithCors(url: string): Promise<HTMLImageElement> {
+function decodeBlobToImage(blob: Blob): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Failed to decode image blob'));
+    };
+    img.src = objectUrl;
+  });
+}
+
+function loadDataOrBlobImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Image CORS load failed'));
+    img.onerror = () => reject(new Error('Image load failed'));
     img.src = url;
   });
 }
 
+async function fetchImageViaCors(
+  url: string,
+  cacheMode: RequestCache = 'no-store',
+): Promise<HTMLImageElement> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
+  try {
+    const resp = await fetch(url, {
+      mode: 'cors',
+      cache: cacheMode,
+      credentials: 'omit',
+      signal: controller.signal,
+    });
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+    const blob = await resp.blob();
+    if (!blob.size) {
+      throw new Error('Empty image blob');
+    }
+    const img = await decodeBlobToImage(blob);
+    // Verify canvas pixel access is untainted
+    const probe = document.createElement('canvas');
+    probe.width = 1;
+    probe.height = 1;
+    const ctx = probe.getContext('2d');
+    ctx?.drawImage(img, 0, 0, 1, 1);
+    ctx?.getImageData(0, 0, 1, 1);
+    return img;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
- * Loads a cover image with full canvas pixel read access (direct CORS first, then same-origin cover-proxy).
- * Deduplicates concurrent loads so color extraction and white-border cutout share a single network/decode pass.
+ * Pure-Web untainted cover loader (zero native Rust HTTP crates / zero APK bloat!):
+ * 1. Uses `fetch(..., { mode: 'cors', cache: 'no-store' })` -> `Blob` to bypass Chromium/Android WebView's
+ *    poisoned non-CORS `<img>` cache and Service Worker opaque `status: 0` cache entries.
+ * 2. Falls back to Web CORS image proxies (same-origin `/api/card/cover-proxy`, `wsrv.nl`, and
+ *    the deployed production `/api/card/cover-proxy`) when third-party image hosts lack CORS headers.
  */
 export function loadCoverImageForCanvas(coverUrl: string): Promise<HTMLImageElement> {
   const existing = imagePromiseCache.get(coverUrl);
   if (existing) return existing;
 
   const promise = (async () => {
-    // 1. Direct load for data: URLs or CORS-enabled image CDNs
+    if (coverUrl.startsWith('data:') || coverUrl.startsWith('blob:')) {
+      return loadDataOrBlobImage(coverUrl);
+    }
+
+    // 1. Direct CORS fetch bypassing poisoned `<img>` non-CORS cache
     try {
-      const directImg = await loadImageWithCors(coverUrl);
-      const probe = document.createElement('canvas');
-      probe.width = 1;
-      probe.height = 1;
-      const ctx = probe.getContext('2d');
-      ctx?.drawImage(directImg, 0, 0, 1, 1);
-      ctx?.getImageData(0, 0, 1, 1);
-      return directImg;
+      return await fetchImageViaCors(coverUrl, 'no-store');
     } catch {
-      // Fall through to native Tauri IPC or Web same-origin proxy
+      // Fall through to Web CORS proxy chain for non-CORS hosts
     }
 
-    const isTauriRuntime =
-      typeof window !== 'undefined' &&
-      ('__TAURI_INTERNALS__' in window || '__TAURI__' in window);
-
-    // 2. Native Tauri Rust command (bypasses WebView CORS on desktop & mobile)
-    if (isTauriRuntime && /^https?:\/\//i.test(coverUrl)) {
-      try {
-        const { invoke } = await import('@tauri-apps/api/core');
-        const dataUrl = await invoke<string>('fetch_cover_data_url', { url: coverUrl });
-        return await loadImageWithCors(dataUrl);
-      } catch {
-        // Fall through if dev server also has /api/card/cover-proxy
-      }
+    if (!/^https?:\/\//i.test(coverUrl)) {
+      throw new Error('Unsupported cover URL');
     }
 
-    // 3. Same-origin Next.js cover proxy in Web / PWA / Tauri dev mode
-    if (!isTauriBuild && /^https?:\/\//i.test(coverUrl)) {
-      const proxyUrl = `/api/card/cover-proxy?url=${encodeURIComponent(coverUrl)}`;
-      return loadImageWithCors(proxyUrl);
-    }
+    const encoded = encodeURIComponent(coverUrl);
+    const inTauriEnv =
+      isTauriBuild ||
+      (typeof window !== 'undefined' &&
+        (Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__) ||
+          window.location.protocol === 'tauri:' ||
+          window.location.hostname.endsWith('tauri.localhost')));
 
-    throw new Error('Unable to load untainted cover image');
+    const proxyCandidates = inTauriEnv
+      ? [
+          `${PROD_WEB_ORIGIN.replace(/\/$/, '')}/api/card/cover-proxy?url=${encoded}`,
+          `https://wsrv.nl/?url=${encoded}`,
+          `https://images.weserv.nl/?url=${encoded}`,
+        ]
+      : [
+          `/api/card/cover-proxy?url=${encoded}`,
+          `https://wsrv.nl/?url=${encoded}`,
+        ];
+
+    try {
+      return await Promise.any(
+        proxyCandidates.map((candidate) => fetchImageViaCors(candidate, 'default')),
+      );
+    } catch {
+      throw new Error('Unable to load untainted cover image');
+    }
   })();
 
   promise.catch(() => {

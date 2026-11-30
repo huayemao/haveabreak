@@ -14,9 +14,67 @@ export interface CleanCoverResult {
 
 const MAX_PROCESS_DIM = 380;
 const CACHE_LIMIT = 150;
+const IDB_NAME = 'card_clean_covers_db_v2';
+const IDB_STORE = 'covers';
 
 const cleanCache = new Map<string, CleanCoverResult>();
 const inflightMap = new Map<string, Promise<CleanCoverResult>>();
+let idbPromise: Promise<IDBDatabase | null> | null = null;
+
+function openCleanCoverDb(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  if (idbPromise) return idbPromise;
+
+  idbPromise = new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+  return idbPromise;
+}
+
+async function readCoverFromIdb(key: string): Promise<CleanCoverResult | null> {
+  const db = await openCleanCoverDb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get(key);
+      req.onsuccess = () => {
+        const val = req.result as CleanCoverResult | undefined;
+        if (val && typeof val.src === 'string' && typeof val.isSilhouette === 'boolean') {
+          resolve(val);
+        } else {
+          resolve(null);
+        }
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function writeCoverToIdb(key: string, value: CleanCoverResult): Promise<void> {
+  const db = await openCleanCoverDb();
+  if (!db) return;
+  try {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).put(value, key);
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 function isStrictBorderWhite(r: number, g: number, b: number): boolean {
   const minC = r < g ? (r < b ? r : b) : g < b ? g : b;
@@ -27,7 +85,7 @@ function isStrictBorderWhite(r: number, g: number, b: number): boolean {
 function isFloodWhite(r: number, g: number, b: number): boolean {
   const minC = r < g ? (r < b ? r : b) : g < b ? g : b;
   const maxC = r > g ? (r > b ? r : b) : g > b ? g : b;
-  return minC >= 224 && maxC - minC <= 24;
+  return minC >= 222 && maxC - minC <= 24;
 }
 
 async function removeOuterWhiteBackdrop(
@@ -177,14 +235,202 @@ async function removeOuterWhiteBackdrop(
     return { src: originalSrc, isSilhouette: false, wasCleaned: false };
   }
 
-  // 4. Clear flooded pixels & perform 2px edge color-decontamination + alpha feathering
-  //    so slanted 3D book edges have zero 1px white JPEG staircase halo.
+  // 4. Clear flooded white pixels & compute 1..4px inward distance ring via BFS
+  //    to strip baked-in gray studio drop-shadows (e.g. `static.book345.com` 3D renders
+  //    with rgb(175..223) gray shadows around the book and outside white Penguin obi bands).
+  const dist = new Uint8Array(totalPixels);
+  const dirX = new Int8Array(totalPixels);
+  const dirY = new Int8Array(totalPixels);
+  let rHead = 0;
+  let rTail = 0;
+
   for (let i = 0; i < totalPixels; i += 1) {
     if (mask[i]) {
       data[i * 4 + 3] = 0;
+      queue[rTail++] = i;
     }
   }
 
+  const STEP_DX = [-1, 1, 0, 0];
+  const STEP_DY = [0, 0, -1, 1];
+
+  while (rHead < rTail) {
+    const curr = queue[rHead++];
+    const d = dist[curr];
+    if (d >= 4) continue;
+    const cx = curr % w;
+    const cy = (curr - cx) / w;
+
+    for (let s = 0; s < 4; s += 1) {
+      const nx = cx + STEP_DX[s];
+      const ny = cy + STEP_DY[s];
+      if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+      const ni = ny * w + nx;
+      if (!mask[ni] && dist[ni] === 0) {
+        dist[ni] = d + 1;
+        dirX[ni] = d === 0 ? STEP_DX[s] : dirX[curr];
+        dirY[ni] = d === 0 ? STEP_DY[s] : dirY[curr];
+        queue[rTail++] = ni;
+      }
+    }
+  }
+
+  for (let y = 0; y < h; y += 1) {
+    const row = y * w;
+    for (let x = 0; x < w; x += 1) {
+      const idx = row + x;
+      const d = dist[idx];
+      if (d < 1 || d > 4) continue;
+
+      const off = idx * 4;
+      const r = data[off];
+      const g = data[off + 1];
+      const b = data[off + 2];
+      const minC = r < g ? (r < b ? r : b) : g < b ? g : b;
+      const maxC = r > g ? (r > b ? r : b) : g > b ? g : b;
+      const chroma = maxC - minC;
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+      const stepIn = 6 - d;
+      const ix = Math.max(0, Math.min(w - 1, x + dirX[idx] * stepIn));
+      const iy = Math.max(0, Math.min(h - 1, y + dirY[idx] * stepIn));
+      const ii = iy * w + ix;
+      if (mask[ii]) continue;
+
+      const inOff = ii * 4;
+      const ir = data[inOff];
+      const ig = data[inOff + 1];
+      const ib = data[inOff + 2];
+      const inLum = 0.299 * ir + 0.587 * ig + 0.114 * ib;
+
+      if (inLum < 175 && chroma <= 26 && lum > inLum + 18) {
+        if (lum >= 168) {
+          data[off + 3] = 0;
+        } else {
+          const ratio = Math.max(0, Math.min(1, (168 - lum) / Math.max(18, 168 - inLum)));
+          data[off] = ir;
+          data[off + 1] = ig;
+          data[off + 2] = ib;
+          data[off + 3] = Math.round(ratio * 255);
+        }
+      } else if (d <= 3 && inLum >= 230 && chroma <= 18 && lum >= 170 && lum <= 235) {
+        // Neutral gray studio shadow sitting just outside a white obi/belly-band
+        data[off + 3] = d <= 2 ? 0 : 48;
+      }
+    }
+  }
+
+  // Trim 1-2px horizontal white-band border protrusions flush with the spine/fore-edge above & below
+  const edgeSpan = Math.max(8, Math.floor(w * 0.06));
+  const vSpan = Math.max(12, Math.floor(h * 0.07));
+  for (let y = vSpan; y < h - vSpan; y += 1) {
+    const rowAbove = (y - vSpan) * w;
+    const rowBelow = (y + vSpan) * w;
+    const row = y * w;
+    // Left border alignment
+    let leftBoundAbove = 0;
+    while (leftBoundAbove < edgeSpan && data[(rowAbove + leftBoundAbove) * 4 + 3] <= 32) {
+      leftBoundAbove += 1;
+    }
+    let leftBoundBelow = 0;
+    while (leftBoundBelow < edgeSpan && data[(rowBelow + leftBoundBelow) * 4 + 3] <= 32) {
+      leftBoundBelow += 1;
+    }
+    const leftFlush = Math.min(leftBoundAbove, leftBoundBelow);
+    for (let x = 0; x < leftFlush; x += 1) {
+      data[(row + x) * 4 + 3] = 0;
+    }
+    // Right border alignment
+    let rightBoundAbove = w - 1;
+    while (rightBoundAbove >= w - 1 - edgeSpan && data[(rowAbove + rightBoundAbove) * 4 + 3] <= 32) {
+      rightBoundAbove -= 1;
+    }
+    let rightBoundBelow = w - 1;
+    while (rightBoundBelow >= w - 1 - edgeSpan && data[(rowBelow + rightBoundBelow) * 4 + 3] <= 32) {
+      rightBoundBelow -= 1;
+    }
+    const rightFlush = Math.max(rightBoundAbove, rightBoundBelow);
+    for (let x = rightFlush + 1; x < w; x += 1) {
+      data[(row + x) * 4 + 3] = 0;
+    }
+  }
+
+  // 5. Keep ONLY the largest 4-connected foreground component (removes 100% of floating shadow specks)
+  const comp = new Int32Array(totalPixels);
+  let bestCompId = 0;
+  let bestCompSize = 0;
+  let nextCompId = 0;
+
+  for (let i = 0; i < totalPixels; i += 1) {
+    if (data[i * 4 + 3] > 32 && comp[i] === 0) {
+      nextCompId += 1;
+      comp[i] = nextCompId;
+      let cHead = 0;
+      let cTail = 0;
+      queue[cTail++] = i;
+
+      while (cHead < cTail) {
+        const c = queue[cHead++];
+        const cx = c % w;
+        const cy = (c - cx) / w;
+        if (cx > 0) {
+          const n = c - 1;
+          if (data[n * 4 + 3] > 32 && comp[n] === 0) {
+            comp[n] = nextCompId;
+            queue[cTail++] = n;
+          }
+        }
+        if (cx < w - 1) {
+          const n = c + 1;
+          if (data[n * 4 + 3] > 32 && comp[n] === 0) {
+            comp[n] = nextCompId;
+            queue[cTail++] = n;
+          }
+        }
+        if (cy > 0) {
+          const n = c - w;
+          if (data[n * 4 + 3] > 32 && comp[n] === 0) {
+            comp[n] = nextCompId;
+            queue[cTail++] = n;
+          }
+        }
+        if (cy < h - 1) {
+          const n = c + w;
+          if (data[n * 4 + 3] > 32 && comp[n] === 0) {
+            comp[n] = nextCompId;
+            queue[cTail++] = n;
+          }
+        }
+      }
+
+      if (cTail > bestCompSize) {
+        bestCompSize = cTail;
+        bestCompId = nextCompId;
+      }
+    }
+  }
+
+  for (let i = 0; i < totalPixels; i += 1) {
+    if (comp[i] !== bestCompId) {
+      const alpha = data[i * 4 + 3];
+      if (alpha > 32) {
+        data[i * 4 + 3] = 0;
+      } else if (alpha > 0) {
+        const cx = i % w;
+        const cy = (i - cx) / w;
+        const touchesMain =
+          (cx > 0 && comp[i - 1] === bestCompId) ||
+          (cx < w - 1 && comp[i + 1] === bestCompId) ||
+          (cy > 0 && comp[i - w] === bestCompId) ||
+          (cy < h - 1 && comp[i + w] === bestCompId);
+        if (!touchesMain) {
+          data[i * 4 + 3] = 0;
+        }
+      }
+    }
+  }
+
+  // Prune 1px hair spurs & compute tight bounding box
   let minX = w;
   let minY = h;
   let maxX = -1;
@@ -193,62 +439,20 @@ async function removeOuterWhiteBackdrop(
   for (let y = 0; y < h; y += 1) {
     const row = y * w;
     for (let x = 0; x < w; x += 1) {
-      const idx = row + x;
-      if (mask[idx]) continue;
-
-      // Check 8-neighborhood for adjacent flooded backdrop
-      let touchesBg = false;
-      let inwardIdx = -1;
-
-      for (let dy = -1; dy <= 1; dy += 1) {
-        const ny = y + dy;
-        if (ny < 0 || ny >= h) continue;
-        for (let dx = -1; dx <= 1; dx += 1) {
-          if (dx === 0 && dy === 0) continue;
-          const nx = x + dx;
-          if (nx < 0 || nx >= w) continue;
-          if (mask[ny * w + nx]) {
-            touchesBg = true;
-            // Step 2px in the opposite (inward) direction to sample clean book color
-            const ix = x - dx * 2;
-            const iy = y - dy * 2;
-            if (ix >= 0 && ix < w && iy >= 0 && iy < h && !mask[iy * w + ix]) {
-              inwardIdx = iy * w + ix;
-            }
-          }
+      const i = row + x;
+      const off = i * 4;
+      if (data[off + 3] > 0) {
+        let nb = 0;
+        if (x > 0 && data[(i - 1) * 4 + 3] > 32) nb += 1;
+        if (x < w - 1 && data[(i + 1) * 4 + 3] > 32) nb += 1;
+        if (y > 0 && data[(i - w) * 4 + 3] > 32) nb += 1;
+        if (y < h - 1 && data[(i + w) * 4 + 3] > 32) nb += 1;
+        if (nb <= 1) {
+          data[off + 3] = 0;
+          continue;
         }
       }
-
-      const off = idx * 4;
-      if (touchesBg) {
-        const r = data[off];
-        const g = data[off + 1];
-        const b = data[off + 2];
-        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-
-        if (inwardIdx !== -1) {
-          const inOff = inwardIdx * 4;
-          const ir = data[inOff];
-          const ig = data[inOff + 1];
-          const ib = data[inOff + 2];
-          const inLum = 0.299 * ir + 0.587 * ig + 0.114 * ib;
-
-          if (lum > inLum + 6 && lum > 175) {
-            const denom = Math.max(16, 250 - inLum);
-            const alpha = Math.max(0, Math.min(1, (250 - lum) / denom));
-            // Decontaminate white fringe using clean inward book pigment
-            data[off] = ir;
-            data[off + 1] = ig;
-            data[off + 2] = ib;
-            data[off + 3] = Math.round(alpha * 255);
-          }
-        } else if (lum > 215) {
-          const alpha = Math.max(0, Math.min(1, (248 - lum) / 36));
-          data[off + 3] = Math.round(alpha * 255);
-        }
-      }
-
-      if (data[off + 3] > 20) {
+      if (data[off + 3] > 24) {
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;
@@ -263,7 +467,9 @@ async function removeOuterWhiteBackdrop(
 
   ctx.putImageData(imageData, 0, 0);
 
-  // 5. Tightly crop to the extracted book bounding box and check if silhouette is angled/3D
+  // 6. Tightly crop to the extracted book bounding box and check if silhouette is 3D/angled.
+  //    Upright 3D box-set covers like `9787532157129.jpg` have slanted spine corners that leave
+  //    ~4%..7% transparent area (`fillRatioInCrop ~ 0.93..0.96`), whereas flat 2D scans are >0.985.
   const cropW = maxX - minX + 1;
   const cropH = maxY - minY + 1;
   let opaqueInCrop = 0;
@@ -276,7 +482,7 @@ async function removeOuterWhiteBackdrop(
     }
   }
   const fillRatioInCrop = opaqueInCrop / (cropW * cropH);
-  const isSilhouette = fillRatioInCrop < 0.94;
+  const isSilhouette = fillRatioInCrop < 0.985;
 
   const outCanvas = document.createElement('canvas');
   outCanvas.width = cropW;
@@ -315,18 +521,26 @@ export function processBookCover(coverUrl: string): Promise<CleanCoverResult> {
 
   const task = (async (): Promise<CleanCoverResult> => {
     try {
+      // 1. Check persistent IndexedDB cache first (instant offline cutout on Tauri & PWA!)
+      const persisted = await readCoverFromIdb(coverUrl);
+      if (persisted) {
+        storeCleanResult(coverUrl, persisted);
+        return persisted;
+      }
+
+      // 2. Fetch untainted cover via Web fetch/proxy & run flood-fill white backdrop removal
       const img = await loadCoverImageForCanvas(coverUrl);
       const res = await removeOuterWhiteBackdrop(img, coverUrl);
       storeCleanResult(coverUrl, res);
+      void writeCoverToIdb(coverUrl, res);
       return res;
     } catch {
-      const fallback: CleanCoverResult = {
+      // Do NOT permanently poison cache on transient offline errors so it retries when online
+      return {
         src: coverUrl,
         isSilhouette: false,
         wasCleaned: false,
       };
-      storeCleanResult(coverUrl, fallback);
-      return fallback;
     } finally {
       inflightMap.delete(coverUrl);
     }
