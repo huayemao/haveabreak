@@ -13,8 +13,12 @@ import {
   LampCeiling,
   ChevronLeft,
   ChevronRight,
+  Copy,
+  Check,
 } from 'lucide-react';
 import React, { useEffect, useState, useRef, useCallback, Suspense } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { formatQuoteForCopy, useCopyQuote } from '@haveabreak/card/utils/copyQuote';
 import QuoteCard from './QuoteCard';
 import VolumetricSpotlight, {
   LAMP_ON_STORAGE_KEY,
@@ -55,6 +59,12 @@ function FullscreenQuoteContent() {
   const isScrubbingRef = useRef(false);
   const { books, quotes, deleteQuote, settings } = useCardStore();
   const pathname = usePathname();
+  const t = useTranslations();
+  const locale = useLocale();
+  const { copiedId, copyQuote } = useCopyQuote({
+    copied: t('common.copied'),
+    copyFailed: t('common.copyFailed'),
+  });
 
   const quotesWithBooks = selectQuotesWithBooks(
     { books, quotes } as Parameters<typeof selectQuotesWithBooks>[0],
@@ -89,7 +99,7 @@ function FullscreenQuoteContent() {
     try {
       window.localStorage.setItem(LAMP_STORAGE_KEY, next);
       window.localStorage.setItem(LAMP_ON_STORAGE_KEY, 'true');
-    } catch {}
+    } catch { }
   };
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isTauriMobile] = useState(() => checkIsTauriMobile());
@@ -268,7 +278,7 @@ function FullscreenQuoteContent() {
     isScrubbingRef.current = false;
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {}
+    } catch { }
   };
 
   const toggleFullscreen = () => {
@@ -348,7 +358,8 @@ function FullscreenQuoteContent() {
       <motion.div
         animate={{ y: showUI ? 0 : -100, opacity: showUI ? 1 : 0 }}
         transition={{ type: 'spring', damping: 20, stiffness: 100 }}
-        className="relative z-40 flex items-center justify-between px-6 sm:px-8 pt-6 pb-2"
+        className={`relative z-40 flex items-center justify-between px-6 sm:px-8 pt-6 pb-2 ${showUI ? '' : 'pointer-events-none'
+          }`}
       >
         <div className="flex flex-col">
           <span className="text-[10px] font-bold text-accent uppercase tracking-[0.2em] mb-1">
@@ -360,6 +371,24 @@ function FullscreenQuoteContent() {
         </div>
 
         <div className="flex gap-2.5">
+          <button
+            type="button"
+            onClick={() =>
+              void copyQuote(
+                currentQuote.id,
+                formatQuoteForCopy(currentQuote.content, currentQuote.book, locale),
+              )
+            }
+            aria-label={t('card.copyQuote')}
+            title={t('card.copyQuote')}
+            className="w-10 h-10 rounded-full neumorphic-button flex items-center justify-center text-fg-primary cursor-pointer"
+          >
+            {copiedId === currentQuote.id ? (
+              <Check className="w-4 h-4 text-accent" />
+            ) : (
+              <Copy className="w-4 h-4" />
+            )}
+          </button>
           <button
             onClick={cycleLampStyle}
             onContextMenu={(e) => {
@@ -373,11 +402,10 @@ function FullscreenQuoteContent() {
           </button>
           <button
             onClick={() => toggleAutoPlay(isTauriMobile ? undefined : containerRef)}
-            className={`w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer ${
-              isAutoPlaying
+            className={`w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer ${isAutoPlaying
                 ? 'bg-accent text-white shadow-extruded-sm'
                 : 'neumorphic-button text-fg-primary'
-            }`}
+              }`}
             title={isAutoPlaying ? 'Pause' : 'Auto Play'}
           >
             {isAutoPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
@@ -385,11 +413,10 @@ function FullscreenQuoteContent() {
           {!isTauriMobile && (
             <button
               onClick={toggleFullscreen}
-              className={`[.is-tauri-mobile_&]:hidden w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer ${
-                isFullscreen
+              className={`[.is-tauri-mobile_&]:hidden w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer ${isFullscreen
                   ? 'bg-accent text-white shadow-extruded-sm'
                   : 'neumorphic-button text-fg-primary'
-              }`}
+                }`}
               title="Toggle Fullscreen"
             >
               {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -443,7 +470,8 @@ function FullscreenQuoteContent() {
       <motion.div
         animate={{ y: showUI ? 0 : 100, opacity: showUI ? 1 : 0 }}
         transition={{ type: 'spring', damping: 20, stiffness: 100 }}
-        className="relative z-40 pb-6 pt-2 px-4 sm:pb-8 flex justify-center"
+        className={`relative z-40 pb-6 pt-2 px-4 sm:pb-8 flex justify-center ${showUI ? '' : 'pointer-events-none'
+          }`}
       >
         <div className="flex items-center gap-2 sm:gap-2.5 px-2.5 py-1.5 rounded-full bg-bg-base shadow-extruded-sm border border-white/[0.04] max-w-[min(90vw,360px)]">
           {bookQuotes.length > 1 && (
@@ -467,11 +495,10 @@ function FullscreenQuoteContent() {
                     type="button"
                     onClick={() => goToIndex(index)}
                     aria-label={`Go to quote ${index + 1}`}
-                    className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                      active
+                    className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${active
                         ? 'w-5 bg-accent'
                         : 'w-1.5 bg-fg-muted/30 hover:bg-fg-muted/60'
-                    }`}
+                      }`}
                   />
                 );
               })}
@@ -504,9 +531,8 @@ function FullscreenQuoteContent() {
               <div
                 className="absolute w-3 h-3 rounded-full bg-accent shadow-extruded-sm -translate-x-1/2 pointer-events-none transition-[left] duration-150"
                 style={{
-                  left: `calc(4px + (100% - 8px) * ${
-                    currentIndex / Math.max(1, bookQuotes.length - 1)
-                  })`,
+                  left: `calc(4px + (100% - 8px) * ${currentIndex / Math.max(1, bookQuotes.length - 1)
+                    })`,
                 }}
               />
             </div>

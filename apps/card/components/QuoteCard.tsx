@@ -5,7 +5,7 @@ import { QuoteWithBook } from '@haveabreak/card/types';
 import { useVibrantCoverPalette } from '@haveabreak/card/utils/coverPalette';
 import { getMatteWallTextureUrl } from '@haveabreak/card/utils/wallTexture';
 import { useRouter } from '@/i18n/routing';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -13,7 +13,8 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from '@haveabreak/ui/components/ui/context-menu';
-import { Edit3, Trash2, Quote } from 'lucide-react';
+import { Edit3, Trash2, Quote, Copy } from 'lucide-react';
+import { formatQuoteForCopy, useCopyQuote } from '@haveabreak/card/utils/copyQuote';
 import QuoteMetadata from './QuoteMetadata';
 import BookCover from './BookCover';
 
@@ -41,7 +42,11 @@ export default function QuoteCard({
   const { content, book, chapter, page } = card;
   const router = useRouter();
   const t = useTranslations();
-
+  const locale = useLocale();
+  const { copyQuote } = useCopyQuote({
+    copied: t('common.copied'),
+    copyFailed: t('common.copyFailed'),
+  });
   const palette = useVibrantCoverPalette(book.cover, `${book.id}-${book.title}`);
   const isIlluminated = isActive && isLampOn;
   const wallTextureUrl = useMemo(
@@ -118,17 +123,14 @@ export default function QuoteCard({
       style={{
         background: `linear-gradient(180deg, ${palette.wallShadow} 0%, ${palette.wallDeep} 100%)`,
       }}
-      className={`${
-        fillContainer
+      className={`${fillContainer
           ? 'w-full h-full'
-          : `w-full max-w-lg md:max-w-xl lg:max-w-2xl mx-auto shadow-[0_28px_60px_-12px_rgba(0,0,0,0.72)] ${
-              isFullscreen
-                ? 'h-full min-h-0 max-h-[68vh] md:max-h-[72vh]'
-                : 'max-h-[56vh] md:max-h-[60vh]'
-            } ${onClick ? 'hover:scale-[1.015]' : ''}`
-      } relative isolate flex flex-col p-5 sm:p-8 md:p-9 rounded-[28px] sm:rounded-[32px] text-white overflow-hidden select-none transition-[background,transform] duration-500 ${
-        onClick ? 'cursor-pointer' : ''
-      }`}
+          : `w-full max-w-lg md:max-w-xl lg:max-w-2xl mx-auto shadow-[0_28px_60px_-12px_rgba(0,0,0,0.72)] ${isFullscreen
+            ? 'h-full min-h-0 max-h-[68vh] md:max-h-[72vh]'
+            : 'max-h-[56vh] md:max-h-[60vh]'
+          } ${onClick ? 'hover:scale-[1.015]' : ''}`
+        } relative isolate flex flex-col p-5 sm:p-8 md:p-9 rounded-[28px] sm:rounded-[32px] text-white overflow-hidden select-none transition-[background,transform] duration-500 ${onClick ? 'cursor-pointer' : ''
+        }`}
     >
       {/* Matte Gallery Wall Diffuse Scattering & Mineral Plaster Texture:
           - ZERO central conic crease (which previously caused a brushed-metal cylinder glint!)
@@ -152,13 +154,12 @@ export default function QuoteCard({
 
         {/* Lambertian Diffuse Spotlight Zone (fades out when lamp is off; gentle spill on side cards) */}
         <div
-          className={`absolute inset-0 transition-opacity duration-500 ${
-            isIlluminated
+          className={`absolute inset-0 transition-opacity duration-500 ${isIlluminated
               ? 'opacity-100'
               : isLampOn && !isActive
                 ? 'opacity-40'
                 : 'opacity-0'
-          }`}
+            }`}
         >
           {/* Outer cone mask wrapper (separate from inner blur so CSS blur never eats mask opacity!) */}
           <div
@@ -213,16 +214,14 @@ export default function QuoteCard({
           e.stopPropagation();
           router.push(`/card/library/detail?bookId=${book.id}`);
         }}
-        className={`relative z-10 flex items-center gap-4 pb-3.5 mb-3.5 cursor-pointer group shrink-0 transition-opacity duration-500 ${
-          isIlluminated ? 'opacity-95' : isLampOn && !isActive ? 'opacity-75' : 'opacity-58'
-        }`}
+        className={`relative z-10 flex items-center gap-4 pb-3.5 mb-3.5 cursor-pointer group shrink-0 transition-opacity duration-500 ${isIlluminated ? 'opacity-95' : isLampOn && !isActive ? 'opacity-75' : 'opacity-58'
+          }`}
       >
         <BookCover
           src={book.cover}
           alt={book.title}
-          className={`w-15 h-22 sm:w-[74px] sm:h-[104px] flex-shrink-0 transition-all duration-500 group-hover:-translate-y-0.5 group-hover:scale-[1.03] ${
-            isIlluminated ? 'brightness-100' : 'brightness-[0.82]'
-          }`}
+          className={`w-15 h-22 sm:w-[74px] sm:h-[104px] flex-shrink-0 transition-all duration-500 group-hover:-translate-y-0.5 group-hover:scale-[1.03] ${isIlluminated ? 'brightness-100' : 'brightness-[0.82]'
+            }`}
         />
 
         <div className="flex flex-col justify-center min-w-0 flex-1">
@@ -257,9 +256,8 @@ export default function QuoteCard({
 
       {/* Quote Body: Matte Silkscreened Wall Typography */}
       <div
-        className={`relative z-10 flex-1 flex flex-col overflow-hidden min-h-0 transition-opacity duration-500 ${
-          isIlluminated ? 'opacity-100' : isLampOn && !isActive ? 'opacity-72' : 'opacity-52'
-        }`}
+        className={`relative z-10 flex-1 flex flex-col overflow-hidden min-h-0 transition-opacity duration-500 ${isIlluminated ? 'opacity-100' : isLampOn && !isActive ? 'opacity-72' : 'opacity-52'
+          }`}
       >
         {(chapter || page) && (
           <QuoteMetadata
@@ -273,18 +271,16 @@ export default function QuoteCard({
 
         <div
           ref={textStageRef}
-          className={`relative flex-1 min-h-0 flex overflow-hidden ${
-            isFullscreen ? 'flex-col' : 'items-center'
-          }`}
+          className={`relative flex-1 min-h-0 flex overflow-hidden ${isFullscreen ? 'flex-col' : 'items-center'
+            }`}
         >
           {isFullscreen ? (
             <div
               ref={fullscreenScrollRef}
-              className={`relative w-full min-h-0 my-auto pr-1 ${
-                isBodyScrollable
+              className={`relative w-full min-h-0 my-auto pr-1 ${isBodyScrollable
                   ? 'overflow-y-auto overflow-x-hidden touch-pan-y overscroll-y-contain custom-scrollbar'
                   : 'overflow-hidden'
-              }`}
+                }`}
             >
               <span className="absolute top-0.5 left-0 w-7 h-6 sm:w-8 sm:h-7 pointer-events-none">
                 <Quote
@@ -356,13 +352,23 @@ export default function QuoteCard({
         {cardBody}
       </ContextMenuTrigger>
       <ContextMenuContent className="w-48">
+        <ContextMenuItem
+          onClick={(e) => {
+            e.stopPropagation();
+            void copyQuote(card.id, formatQuoteForCopy(content, book, locale));
+          }}
+          className="gap-2"
+        >
+          <Copy className="w-4 h-4" />
+          {t('card.copyQuote')}
+        </ContextMenuItem>
         {onEdit && (
           <ContextMenuItem onClick={handleEdit} className="gap-2">
             <Edit3 className="w-4 h-4" />
             {t('common.edit')}
           </ContextMenuItem>
         )}
-        <ContextMenuSeparator />
+        {onDelete && <ContextMenuSeparator />}
         {onDelete && (
           <ContextMenuItem onClick={handleDelete} className="gap-2 text-red-500 focus:text-red-500">
             <Trash2 className="w-4 h-4" />

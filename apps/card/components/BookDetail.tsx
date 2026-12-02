@@ -2,9 +2,10 @@
 
 import { useCardStore } from '@haveabreak/card/store';
 import { useMemo } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
 import { useRouter } from 'i18n/routing';
-import { ArrowLeft, Plus, Quote, Trash2, Edit3, MoreHorizontal } from 'lucide-react';
+import { ArrowLeft, Plus, Quote, Trash2, Edit3, MoreHorizontal, Copy, Check } from 'lucide-react';
+import { formatQuoteForCopy, useCopyQuote } from '@haveabreak/card/utils/copyQuote';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,18 +36,23 @@ interface BookDetailProps {
 export default function BookDetail({ onAddQuote, onEditQuote, onDeleteQuote, onQuoteClick, bookId, onBack }: BookDetailProps) {
   const { books, quotes: allQuotes, selectedBookId, setView, deleteQuote, deleteBook, settings } = useCardStore();
   const t = useTranslations();
+  const locale = useLocale();
   const router = useRouter();
+  const { copiedId, copyQuote } = useCopyQuote({
+    copied: t('common.copied'),
+    copyFailed: t('common.copyFailed'),
+  });
 
   const currentBookId = bookId || selectedBookId;
   const book = books.find((b) => b.id === currentBookId);
   const quotes = useMemo(() => {
     const filteredQuotes = currentBookId ? allQuotes.filter(q => q.bookId === currentBookId) : [];
-    
+
     if (settings.quoteSortOrder === 'page') {
       return [...filteredQuotes].sort((a, b) => {
         const aPage = a.page ? parseInt(a.page, 10) : null;
         const bPage = b.page ? parseInt(b.page, 10) : null;
-        
+
         if (aPage === null && bPage === null) {
           return a.createdAt - b.createdAt;
         }
@@ -55,7 +61,7 @@ export default function BookDetail({ onAddQuote, onEditQuote, onDeleteQuote, onQ
         return aPage - bPage;
       });
     }
-    
+
     return [...filteredQuotes].sort((a, b) => a.createdAt - b.createdAt);
   }, [allQuotes, currentBookId, settings.quoteSortOrder]);
 
@@ -149,17 +155,39 @@ export default function BookDetail({ onAddQuote, onEditQuote, onDeleteQuote, onQ
             {quotes.map((quote) => (
               <ContextMenu key={quote.id}>
                 <ContextMenuTrigger>
-                  <div 
+                  <div
                     onClick={() => onQuoteClick?.(quote)}
                     className={`relative bg-bg-base p-6 rounded-[24px] shadow-extruded-sm group transition-all duration-300 ${onQuoteClick ? 'cursor-pointer hover:scale-[1.01] hover:shadow-extruded active:scale-[0.99]' : ''}`}
                   >
-                    <p className="text-fg-primary leading-relaxed mb-4 text-left text-balance group-hover:text-accent transition-colors font-body">&quot;{quote.content}&quot;</p>
+                    <p className="text-fg-primary leading-relaxed mb-4 text-left text-balance group-hover:text-accent transition-colors font-body pr-8">&quot;{quote.content}&quot;</p>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void copyQuote(quote.id, formatQuoteForCopy(quote.content, book, locale));
+                      }}
+                      aria-label={t('card.copyQuote')}
+                      title={t('card.copyQuote')}
+                      className={`absolute top-4 right-4 w-8 h-8 rounded-full bg-bg-base shadow-extruded-sm active:shadow-inset flex items-center justify-center transition-all active:scale-95 cursor-pointer focus-visible:opacity-100 ${copiedId === quote.id
+                          ? 'opacity-100 text-accent'
+                          : 'opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-60 text-fg-muted hover:text-fg-primary'
+                        }`}
+                    >
+                      {copiedId === quote.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    </button>
                     <div className="flex items-center justify-between">
                       <QuoteMetadata chapter={quote.chapter} page={quote.page} />
                     </div>
                   </div>
                 </ContextMenuTrigger>
                 <ContextMenuContent className="w-48">
+                  <ContextMenuItem
+                    onClick={() => void copyQuote(quote.id, formatQuoteForCopy(quote.content, book, locale))}
+                    className="gap-2"
+                  >
+                    <Copy className="w-4 h-4" />
+                    {t('card.copyQuote')}
+                  </ContextMenuItem>
                   {onEditQuote && (
                     <ContextMenuItem onClick={() => onEditQuote(quote)} className="gap-2">
                       <Edit3 className="w-4 h-4" />

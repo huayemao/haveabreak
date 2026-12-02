@@ -67,5 +67,6 @@
   "pagePrefix": "第",
   "pageSuffix": "ページ",
   "isbn_empty": "ISBNを入力してください",
-  "cover_fetch_failed": "表紙の取得に失敗しました。手動で表紙URLを入力してください。"
+  "cover_fetch_failed": "表紙の取得に失敗しました。手動で表紙URLを入力してください。",
+  "copyQuote": "引用をコピー"
 }

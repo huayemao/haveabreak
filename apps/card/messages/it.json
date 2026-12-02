@@ -67,5 +67,6 @@
   "pagePrefix": "PAGINA ",
   "pageSuffix": "",
   "isbn_empty": "ISBN non può essere vuoto",
-  "cover_fetch_failed": "Impossibile recuperare la copertina. Prova ad inserire l'URL della copertina manualmente."
+  "cover_fetch_failed": "Impossibile recuperare la copertina. Prova ad inserire l'URL della copertina manualmente.",
+  "copyQuote": "Copia citazione"
 }

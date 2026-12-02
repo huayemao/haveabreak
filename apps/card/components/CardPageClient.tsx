@@ -24,7 +24,10 @@ import {
   RefreshCw,
   LampCeiling,
   Power,
+  Copy,
+  Check,
 } from 'lucide-react';
+import { formatQuoteForCopy, useCopyQuote } from '@haveabreak/card/utils/copyQuote';
 import { Link, useRouter } from '@/i18n/routing';
 import { checkIsTauriMobile, cn, isTauriBuild } from '@/lib/utils';
 import { useAutoPlay } from '@haveabreak/utils/hooks/useAutoPlay';
@@ -69,6 +72,10 @@ export default function CardPageClient() {
   const [refreshSeed, setRefreshSeed] = useState(0);
   const uiTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const t = useTranslations();
+  const { copiedId, copyQuote } = useCopyQuote({
+    copied: t('common.copied'),
+    copyFailed: t('common.copyFailed'),
+  });
 
   const handleToggleLamp = useCallback(() => {
     setIsLampOn((prev) => {
@@ -383,6 +390,27 @@ export default function CardPageClient() {
             )}
             extraControls={
               <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!activeQuote) return;
+                    void copyQuote(
+                      activeQuote.id,
+                      formatQuoteForCopy(activeQuote.content, activeQuote.book, locale),
+                    );
+                  }}
+                  disabled={!activeQuote}
+                  aria-label={t('card.copyQuote')}
+                  title={t('card.copyQuote')}
+                  className="w-8 h-8 rounded-full bg-bg-base text-fg-muted hover:text-fg-primary shadow-extruded-sm active:shadow-inset flex items-center justify-center transition-all active:scale-95 disabled:opacity-35 cursor-pointer"
+                >
+                  {activeQuote && copiedId === activeQuote.id ? (
+                    <Check className="w-3.5 h-3.5 text-accent" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                </button>
+
                 <button
                   type="button"
                   onClick={() => toggleAutoPlay(isTauriMobile ? undefined : containerRef)}

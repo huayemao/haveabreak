@@ -67,5 +67,6 @@
   "pagePrefix": "PÁGINA ",
   "pageSuffix": "",
   "isbn_empty": "ISBN no puede estar vacío",
-  "cover_fetch_failed": "No se pudo obtener la portada. Intente ingresar la URL de la portada manualmente."
+  "cover_fetch_failed": "No se pudo obtener la portada. Intente ingresar la URL de la portada manualmente.",
+  "copyQuote": "Copiar cita"
 }

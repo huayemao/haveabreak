@@ -67,5 +67,6 @@
   "pagePrefix": "SEITE ",
   "pageSuffix": "",
   "isbn_empty": "ISBN darf nicht leer sein",
-  "cover_fetch_failed": "Bildabruf fehlgeschlagen. Bitte versuchen Sie, die Bild-URL manuell einzugeben."
+  "cover_fetch_failed": "Bildabruf fehlgeschlagen. Bitte versuchen Sie, die Bild-URL manuell einzugeben.",
+  "copyQuote": "Zitat kopieren"
 }

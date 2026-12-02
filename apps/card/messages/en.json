@@ -67,5 +67,6 @@
   "pagePrefix": "PAGE ",
   "pageSuffix": "",
   "isbn_empty": "ISBN cannot be empty",
-  "cover_fetch_failed": "Failed to fetch cover. Please try entering the cover URL manually."
+  "cover_fetch_failed": "Failed to fetch cover. Please try entering the cover URL manually.",
+  "copyQuote": "Copy Quote"
 }
