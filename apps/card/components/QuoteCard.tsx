@@ -50,8 +50,10 @@ export default function QuoteCard({
   );
 
   const textStageRef = useRef<HTMLDivElement | null>(null);
+  const fullscreenScrollRef = useRef<HTMLDivElement | null>(null);
   const paragraphRef = useRef<HTMLParagraphElement | null>(null);
   const [clampLines, setClampLines] = useState(4);
+  const [isBodyScrollable, setIsBodyScrollable] = useState(false);
 
   // Dynamically calculate the exact number of whole lines that fit in the card body
   // so overflowing quotes ALWAYS display a clean "..." ellipsis without half-sliced lines.
@@ -75,6 +77,26 @@ export default function QuoteCard({
     ro.observe(stageEl);
     return () => ro.disconnect();
   }, [isFullscreen, chapter, page]);
+
+  // In fullscreen/detail mode, only enable vertical overflow scrolling when the quote
+  // genuinely exceeds the card body height so mobile horizontal swipes aren't hijacked.
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const scrollEl = fullscreenScrollRef.current;
+    const stageEl = textStageRef.current;
+    if (!scrollEl) return;
+
+    const updateScrollable = () => {
+      const scrollable = scrollEl.scrollHeight - scrollEl.clientHeight > 2;
+      setIsBodyScrollable((prev) => (prev !== scrollable ? scrollable : prev));
+    };
+
+    updateScrollable();
+    const ro = new ResizeObserver(updateScrollable);
+    ro.observe(scrollEl);
+    if (stageEl) ro.observe(stageEl);
+    return () => ro.disconnect();
+  }, [isFullscreen, content, chapter, page]);
 
   const handleEdit = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -251,11 +273,20 @@ export default function QuoteCard({
 
         <div
           ref={textStageRef}
-          className="relative flex-1 min-h-0 flex items-center overflow-hidden"
+          className={`relative flex-1 min-h-0 flex overflow-hidden ${
+            isFullscreen ? 'flex-col' : 'items-center'
+          }`}
         >
           {isFullscreen ? (
-            <div className="relative w-full max-h-full overflow-y-auto custom-scrollbar pr-1">
-              <span className="absolute top-1 left-0 w-7 h-7 sm:w-8 sm:h-8 pointer-events-none">
+            <div
+              ref={fullscreenScrollRef}
+              className={`relative w-full min-h-0 my-auto pr-1 ${
+                isBodyScrollable
+                  ? 'overflow-y-auto overflow-x-hidden touch-pan-y overscroll-y-contain custom-scrollbar'
+                  : 'overflow-hidden'
+              }`}
+            >
+              <span className="absolute top-0.5 left-0 w-7 h-6 sm:w-8 sm:h-7 pointer-events-none">
                 <Quote
                   fill="currentColor"
                   strokeWidth={0}
@@ -267,7 +298,7 @@ export default function QuoteCard({
                 style={{
                   textShadow: '0 1px 1px rgba(0, 0, 0, 0.14)',
                 }}
-                className="text-base sm:text-[19px] text-[#F3F4EF] leading-[1.8] tracking-[0.015em] font-body indent-7 sm:indent-9"
+                className="text-base sm:text-[19px] text-[#F3F4EF] leading-[1.8] tracking-[0.015em] font-body indent-7 sm:indent-9 break-words"
               >
                 {content}
               </p>

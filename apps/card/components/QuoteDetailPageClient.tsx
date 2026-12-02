@@ -50,6 +50,7 @@ function FullscreenQuoteContent() {
   const searchParams = useSearchParams();
   const quoteId = searchParams.get('quoteId') || '';
   const containerRef = useRef<HTMLDivElement>(null);
+  const swipeStageRef = useRef<HTMLDivElement>(null);
   const scrubTrackRef = useRef<HTMLDivElement>(null);
   const isScrubbingRef = useRef(false);
   const { books, quotes, deleteQuote, settings } = useCardStore();
@@ -170,7 +171,7 @@ function FullscreenQuoteContent() {
     };
 
     window.addEventListener('mousemove', resetUITimer);
-    window.addEventListener('touchstart', resetUITimer);
+    window.addEventListener('touchstart', resetUITimer, { capture: true, passive: true });
     window.addEventListener('keydown', handleWindowKeyDown);
     resetUITimer();
 
@@ -178,11 +179,62 @@ function FullscreenQuoteContent() {
       document.body.style.overflow = '';
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
       window.removeEventListener('mousemove', resetUITimer);
-      window.removeEventListener('touchstart', resetUITimer);
+      window.removeEventListener('touchstart', resetUITimer, { capture: true });
       window.removeEventListener('keydown', handleWindowKeyDown);
       if (uiTimeoutRef.current) clearTimeout(uiTimeoutRef.current);
     };
   }, [isDragging, isRouteActive, handlePrev, handleNext, router]);
+
+  // Lock horizontal touch gestures in capture phase before browser scroll detection
+  // can fire `pointercancel` on scrollable quote text bodies.
+  useEffect(() => {
+    const stageEl = swipeStageRef.current;
+    if (!stageEl || !isRouteActive || bookQuotes.length <= 1) return;
+
+    let startX = 0;
+    let startY = 0;
+    let lockedAxis: 'x' | 'y' | null = null;
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) {
+        lockedAxis = null;
+        return;
+      }
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      lockedAxis = null;
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - startX;
+      const dy = e.touches[0].clientY - startY;
+
+      if (lockedAxis === null && dx * dx + dy * dy >= 16) {
+        lockedAxis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      }
+
+      if (lockedAxis === 'x' && e.cancelable) {
+        e.preventDefault();
+      }
+    };
+
+    const resetAxis = () => {
+      lockedAxis = null;
+    };
+
+    stageEl.addEventListener('touchstart', handleTouchStart, { capture: true, passive: true });
+    stageEl.addEventListener('touchmove', handleTouchMove, { capture: true, passive: false });
+    stageEl.addEventListener('touchend', resetAxis, { capture: true, passive: true });
+    stageEl.addEventListener('touchcancel', resetAxis, { capture: true, passive: true });
+
+    return () => {
+      stageEl.removeEventListener('touchstart', handleTouchStart, { capture: true });
+      stageEl.removeEventListener('touchmove', handleTouchMove, { capture: true });
+      stageEl.removeEventListener('touchend', resetAxis, { capture: true });
+      stageEl.removeEventListener('touchcancel', resetAxis, { capture: true });
+    };
+  }, [isRouteActive, bookQuotes.length]);
 
   const scrubToClientX = useCallback(
     (clientX: number) => {
@@ -353,7 +405,10 @@ function FullscreenQuoteContent() {
       </motion.div>
 
       {/* Content Area — Horizontal Swipe */}
-      <div className="flex-1 relative z-10 flex items-center justify-center p-4 sm:p-6 overflow-hidden">
+      <div
+        ref={swipeStageRef}
+        className="flex-1 relative z-10 flex items-center justify-center p-4 sm:p-6 overflow-hidden"
+      >
         <AnimatePresence mode="wait" custom={direction} initial={false}>
           <motion.div
             key={currentQuote.id}

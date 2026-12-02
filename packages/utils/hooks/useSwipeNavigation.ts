@@ -16,10 +16,19 @@ export function useSwipeNavigation(options: UseSwipeNavigationOptions = {}) {
   }, []);
 
   const onDragEnd = useCallback(
-    (_event: any, info: any) => {
+    (event: any, info: any) => {
       setIsDragging(false);
+      if (event?.type === 'pointercancel') {
+        return;
+      }
+
       const offset = axis === 'x' ? info.offset.x : info.offset.y;
+      const crossOffset = axis === 'x' ? info.offset.y : info.offset.x;
       const velocity = axis === 'x' ? info.velocity.x : info.velocity.y;
+
+      if (Math.abs(crossOffset) > Math.abs(offset) * 1.2) {
+        return;
+      }
 
       if (offset < -threshold || (offset < -20 && velocity < -420)) {
         onNext?.();
@@ -60,7 +69,6 @@ export function useSwipeNavigation(options: UseSwipeNavigationOptions = {}) {
     onKeyDown,
     dragProps: {
       drag: axis,
-      dragDirectionLock: true,
       dragConstraints,
       dragElastic: 0.16,
       onDragStart,
