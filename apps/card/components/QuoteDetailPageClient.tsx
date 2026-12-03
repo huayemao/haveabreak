@@ -352,6 +352,9 @@ function FullscreenQuoteContent() {
         lampStyle={lampStyle}
         accentGlow={activePalette.stageGlow}
         trackKey={currentIndex}
+        anchorRef={containerRef}
+        anchorSelector='[data-quote-card-body="active"]'
+        anchorGap={18}
       />
 
       {/* Header */}

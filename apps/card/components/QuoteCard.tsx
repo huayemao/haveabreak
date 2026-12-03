@@ -119,6 +119,7 @@ export default function QuoteCard({
 
   const cardBody = (
     <div
+      data-quote-card-body={isActive ? 'active' : 'side'}
       onClick={onClick}
       style={{
         background: `linear-gradient(180deg, ${palette.wallShadow} 0%, ${palette.wallDeep} 100%)`,

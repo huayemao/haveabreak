@@ -35,9 +35,23 @@ export interface VolumetricSpotlightProps {
   lampStyle?: VintageLampStyle;
   accentGlow?: string;
   trackKey?: string | number;
+  /**
+   * Element the lamp should hang just above. The suspension cord auto-lengthens so the
+   * shade's bottom rim sits `anchorGap` px above this element's top edge.
+   */
+  anchorRef?: React.RefObject<HTMLElement | null>;
+  /** Optional descendant selector inside `anchorRef` to measure instead (e.g. the visible card body). */
+  anchorSelector?: string;
+  /** Gap in px between the shade's light-emitting rim and the anchor's top edge. */
+  anchorGap?: number;
 }
 
 const DUST_COUNT = 20;
+const MIN_CORD_PX = 10;
+const DEFAULT_CORD_PX = 18;
+/** Pivot-to-rim distance of the original short-cord lamp; used to keep sway displacement natural. */
+const REFERENCE_SWING_RADIUS = 48;
+const ANCHOR_MEASURE_INTERVAL_MS = 160;
 
 function createDustMotes(): DustMote[] {
   const list: DustMote[] = [];
@@ -250,11 +264,20 @@ export default function VolumetricSpotlight({
   lampStyle = 'banker',
   accentGlow = 'hsla(220, 40%, 50%, 0.16)',
   trackKey,
+  anchorRef,
+  anchorSelector,
+  anchorGap = 18,
 }: VolumetricSpotlightProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const lampWrapRef = useRef<HTMLDivElement | null>(null);
+  const cordRef = useRef<HTMLDivElement | null>(null);
   const shadeBoxRef = useRef<HTMLDivElement | null>(null);
   const prefersReducedMotion = useReducedMotion();
+
+  const anchorConfigRef = useRef({ anchorRef, anchorSelector, anchorGap });
+  useEffect(() => {
+    anchorConfigRef.current = { anchorRef, anchorSelector, anchorGap };
+  }, [anchorRef, anchorSelector, anchorGap]);
 
   const isOnRef = useRef(isOn);
   useEffect(() => {
@@ -293,6 +316,12 @@ export default function VolumetricSpotlight({
     let shadeW = 68;
     let shadeH = 38;
 
+    // Auto-adjusting suspension cord (lowers / raises the lamp to hover just above the card)
+    let cordLen = DEFAULT_CORD_PX;
+    let targetCordLen = DEFAULT_CORD_PX;
+    let hasAnchorMeasurement = false;
+    let lastAnchorMeasure = -Infinity;
+
     const measureLampGeometry = () => {
       const wrapEl = lampWrapRef.current;
       const shadeEl = shadeBoxRef.current;
@@ -306,6 +335,28 @@ export default function VolumetricSpotlight({
       }
     };
 
+    const measureAnchor = () => {
+      const { anchorRef: ref, anchorSelector: selector, anchorGap: gap } = anchorConfigRef.current;
+      const root = ref?.current;
+      if (!root) return;
+      const target = selector ? root.querySelector<HTMLElement>(selector) : root;
+      if (!target) return; // e.g. between AnimatePresence slides: keep the previous height
+      const rect = target.getBoundingClientRect();
+      if (rect.height <= 0) return;
+
+      const optics = LAMP_OPTICS[lampStyleRef.current] ?? LAMP_OPTICS.banker;
+      // The shade overlaps the cord by 2px (-mt-0.5); place its light-emitting rim `gap` px above the card.
+      const desired = rect.top - gap - shadeH * optics.rimYRatio - pivotY + 2;
+      const maxCord = Math.max(MIN_CORD_PX, window.innerHeight * 0.6);
+      targetCordLen = Math.max(MIN_CORD_PX, Math.min(maxCord, desired));
+
+      if (!hasAnchorMeasurement) {
+        // Snap on first measurement so the lamp doesn't visibly drop on every page entry
+        hasAnchorMeasurement = true;
+        cordLen = targetCordLen;
+      }
+    };
+
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = window.innerWidth;
@@ -316,6 +367,7 @@ export default function VolumetricSpotlight({
       canvas.style.height = `${h}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       measureLampGeometry();
+      lastAnchorMeasure = -Infinity;
     };
 
     resize();
@@ -325,6 +377,27 @@ export default function VolumetricSpotlight({
       const dt = Math.min(50, now - lastTime);
       lastTime = now;
       const t = now * 0.001;
+
+      // Re-measure the card position periodically (handles layout shifts, pull-to-refresh, slide changes)
+      if (anchorConfigRef.current.anchorRef && now - lastAnchorMeasure >= ANCHOR_MEASURE_INTERVAL_MS) {
+        lastAnchorMeasure = now;
+        measureAnchor();
+      }
+
+      if (hasAnchorMeasurement) {
+        if (prefersReducedMotion) {
+          cordLen = targetCordLen;
+        } else {
+          cordLen += (targetCordLen - cordLen) * Math.min(1, dt * 0.006);
+        }
+        if (cordRef.current) {
+          const next = `${cordLen.toFixed(1)}px`;
+          if (cordRef.current.style.height !== next) {
+            cordRef.current.style.height = next;
+          }
+        }
+        shadeTopOffset = cordLen - 2;
+      }
 
       const targetPower = isOnRef.current ? 1 : 0;
       powerLevel += (targetPower - powerLevel) * Math.min(1, dt * 0.01);
@@ -337,8 +410,14 @@ export default function VolumetricSpotlight({
         swayAngleRef.current = 0;
       }
 
+      const optics = LAMP_OPTICS[lampStyleRef.current] ?? LAMP_OPTICS.banker;
+      const distToRim = shadeTopOffset + shadeH * optics.rimYRatio;
+      const swayScale = Math.min(
+        1,
+        REFERENCE_SWING_RADIUS / Math.max(REFERENCE_SWING_RADIUS, distToRim),
+      );
       const idleBreath = prefersReducedMotion ? 0 : Math.sin(t * 0.55) * 0.009;
-      const totalAngle = swayAngleRef.current + idleBreath;
+      const totalAngle = (swayAngleRef.current + idleBreath) * swayScale;
 
       // IMPORTANT: Do NOT put translateX(-50%) here because Tailwind v4's `-translate-x-1/2`
       // uses CSS `translate: -50% 0` (which is additive with `transform`, previously shifting the
@@ -355,9 +434,7 @@ export default function VolumetricSpotlight({
       ctx.clearRect(0, 0, w, h);
 
       if (powerLevel > 0.005) {
-        const optics = LAMP_OPTICS[lampStyleRef.current] ?? LAMP_OPTICS.banker;
         const pivotX = w * 0.5;
-        const distToRim = shadeTopOffset + shadeH * optics.rimYRatio;
         const openingHalfW = shadeW * optics.openingHalfRatio;
 
         // Exact world coordinates of the kept vintage lamp shade's bottom opening rim
@@ -501,8 +578,12 @@ export default function VolumetricSpotlight({
         style={{ top: 'env(safe-area-inset-top)' }}
         className="fixed left-1/2 -translate-x-1/2 z-20 origin-top flex flex-col items-center pointer-events-none select-none"
       >
-        {/* Ultra-thin 1px braided suspension cord (no bulky top block!) */}
-        <div className="w-px h-4 sm:h-5 bg-gradient-to-b from-white/10 via-white/30 to-white/45" />
+        {/* Ultra-thin 1px braided suspension cord (auto-adjusts length to hover just above the card) */}
+        <div
+          ref={cordRef}
+          style={{ height: `${DEFAULT_CORD_PX}px` }}
+          className="w-px bg-gradient-to-b from-white/10 via-white/30 to-white/45"
+        />
 
         {/* Single Vintage Shade */}
         <div

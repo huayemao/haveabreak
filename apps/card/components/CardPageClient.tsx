@@ -246,6 +246,9 @@ export default function CardPageClient() {
         lampStyle={lampStyle}
         accentGlow={activePalette.stageGlow}
         trackKey={`${refreshSeed}-${activeIndex}`}
+        anchorRef={containerRef}
+        anchorSelector='[data-quote-card-body="active"]'
+        anchorGap={18}
       />
 
       {/* Unified Top Bar: Left = Title & Stats, Right = Vintage Lamp Switcher & Fullscreen */}
