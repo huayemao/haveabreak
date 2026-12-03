@@ -15,6 +15,8 @@ interface BookCoverProps {
   rectShadowClassName?: string;
   /** Shelf presentation aligns books flush on the shelf floor and adds realistic spine detail */
   variant?: 'default' | 'shelf';
+  /** Render completely flat without drop shadows or borders */
+  flat?: boolean;
 }
 
 export default function BookCover({
@@ -25,6 +27,7 @@ export default function BookCover({
   roundedClassName = 'rounded-lg',
   rectShadowClassName = 'shadow-[0_10px_22px_-4px_rgba(0,0,0,0.42)] ring-1 ring-black/15',
   variant = 'default',
+  flat = false,
 }: BookCoverProps) {
   const { src: displaySrc, isSilhouette } = useCleanBookCover(src);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -137,7 +140,9 @@ export default function BookCover({
             alt={alt}
             draggable={false}
             onError={() => setFailedSrc(displaySrc)}
-            className="max-w-full max-h-full w-auto h-full object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.42)] select-none"
+            className={`max-w-full max-h-full w-auto h-full object-contain select-none ${
+              flat ? '' : 'drop-shadow-[0_10px_18px_rgba(0,0,0,0.42)]'
+            }`}
           />
         </div>
       );
@@ -145,7 +150,7 @@ export default function BookCover({
 
     return (
       <div
-        className={`relative overflow-hidden ${roundedClassName} ${rectShadowClassName} ${className}`}
+        className={`relative overflow-hidden ${roundedClassName} ${flat ? '' : rectShadowClassName} ${className}`}
       >
         {!hasError ? (
           <img

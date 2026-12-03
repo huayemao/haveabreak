@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { QuoteWithBook } from '@haveabreak/card/types';
 import { useVibrantCoverPalette } from '@haveabreak/card/utils/coverPalette';
-import { getMatteWallTextureUrl } from '@haveabreak/card/utils/wallTexture';
+import { getFinePaperTextureUrl } from '@haveabreak/card/utils/wallTexture';
 import { useRouter } from '@/i18n/routing';
 import { useLocale, useTranslations } from 'next-intl';
 import {
@@ -15,7 +15,6 @@ import {
 } from '@haveabreak/ui/components/ui/context-menu';
 import { Edit3, Trash2, Quote, Copy } from 'lucide-react';
 import { formatQuoteForCopy, useCopyQuote } from '@haveabreak/card/utils/copyQuote';
-import QuoteMetadata from './QuoteMetadata';
 import BookCover from './BookCover';
 
 interface QuoteCardProps {
@@ -32,7 +31,6 @@ interface QuoteCardProps {
 export default function QuoteCard({
   card,
   isActive = true,
-  isLampOn = true,
   onEdit,
   onDelete,
   isFullscreen = false,
@@ -47,10 +45,10 @@ export default function QuoteCard({
     copied: t('common.copied'),
     copyFailed: t('common.copyFailed'),
   });
+
   const palette = useVibrantCoverPalette(book.cover, `${book.id}-${book.title}`);
-  const isIlluminated = isActive && isLampOn;
-  const wallTextureUrl = useMemo(
-    () => (typeof window !== 'undefined' ? getMatteWallTextureUrl() : ''),
+  const paperTextureUrl = useMemo(
+    () => (typeof window !== 'undefined' ? getFinePaperTextureUrl() : ''),
     [],
   );
 
@@ -60,8 +58,8 @@ export default function QuoteCard({
   const [clampLines, setClampLines] = useState(4);
   const [isBodyScrollable, setIsBodyScrollable] = useState(false);
 
-  // Dynamically calculate the exact number of whole lines that fit in the card body
-  // so overflowing quotes ALWAYS display a clean "..." ellipsis without half-sliced lines.
+  // Dynamically calculate exact whole lines that fit in feed mode so overflowing quotes
+  // display a clean ellipsis without half-sliced lines.
   useEffect(() => {
     if (isFullscreen) return;
     const stageEl = textStageRef.current;
@@ -72,7 +70,7 @@ export default function QuoteCard({
       const availableH = stageEl.clientHeight;
       if (availableH <= 0) return;
       const computed = window.getComputedStyle(pEl);
-      const lineH = parseFloat(computed.lineHeight) || 28;
+      const lineH = parseFloat(computed.lineHeight) || 26;
       const fittingLines = Math.max(2, Math.floor(availableH / lineH));
       setClampLines((prev) => (prev !== fittingLines ? fittingLines : prev));
     };
@@ -117,226 +115,241 @@ export default function QuoteCard({
     }
   };
 
+  const handleNavigateBook = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    router.push(`/card/library/detail?bookId=${book.id}`);
+  };
+
+  const pageLabel = page ? `${t('card.pagePrefix')}${page}${t('card.pageSuffix')}` : null;
+  const hasLocation = Boolean(chapter || pageLabel);
+  const cleanIsbn =
+    book.isbn && book.isbn !== 'N/A' && book.isbn !== 'Unknown'
+      ? book.isbn.trim()
+      : null;
+  const authorText = `${book.author}${t('card.authorSuffix')}`;
+  const translatorText = book.translator
+    ? `${book.translator}${t('card.translatorSuffix')}`
+    : null;
+
   const cardBody = (
     <div
       data-quote-card-body={isActive ? 'active' : 'side'}
       onClick={onClick}
-      style={{
-        background: `linear-gradient(180deg, ${palette.wallShadow} 0%, ${palette.wallDeep} 100%)`,
-      }}
+      style={
+        {
+          backgroundColor: palette.cardBg,
+          color: palette.inkPrimary,
+          boxShadow: fillContainer
+            ? `inset 0 0 0 1px ${palette.isLightStock ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.06)'}`
+            : `0 28px 60px -12px rgba(0, 0, 0, 0.72), inset 0 0 0 1px ${palette.isLightStock ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.06)'
+            }`,
+          '--card-scroll-thumb': palette.ruleStrong,
+        } as React.CSSProperties
+      }
       className={`${fillContainer
-          ? 'w-full h-full'
-          : `w-full max-w-lg md:max-w-xl lg:max-w-2xl mx-auto shadow-[0_28px_60px_-12px_rgba(0,0,0,0.72)] ${isFullscreen
-            ? 'h-full min-h-0 max-h-[68vh] md:max-h-[72vh]'
-            : 'max-h-[56vh] md:max-h-[60vh]'
-          } ${onClick ? 'hover:scale-[1.015]' : ''}`
-        } relative isolate flex flex-col p-5 sm:p-8 md:p-9 rounded-[28px] sm:rounded-[32px] text-white overflow-hidden select-none transition-[background,transform] duration-500 ${onClick ? 'cursor-pointer' : ''
+        ? 'w-full h-full'
+        : `w-full max-w-[316px] sm:max-w-[348px] md:max-w-[368px] mx-auto ${isFullscreen
+          ? 'h-full min-h-0 max-h-[68dvh] md:max-h-[72dvh]'
+          : 'max-h-[60dvh] md:max-h-[64dvh]'
+        } ${onClick ? 'hover:scale-[1.01]' : ''}`
+        } relative isolate flex flex-col p-3.5 sm:p-4 md:p-4.5 rounded-[22px] sm:rounded-[26px] overflow-hidden select-none transition-[background-color,color,transform] duration-300 ${onClick ? 'cursor-pointer' : ''
         }`}
     >
-      {/* Matte Gallery Wall Diffuse Scattering & Mineral Plaster Texture:
-          - ZERO central conic crease (which previously caused a brushed-metal cylinder glint!)
-          - Flat-topped cone mask + broadblurred Lambertian diffuse pool
-          - Top-lit mineral wall plaster micro-grain revealed where the spotlight hits */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 z-[1] pointer-events-none overflow-hidden rounded-[inherit]"
-      >
-        {/* Base subtle mineral plaster grain across the entire matte wall */}
-        {wallTextureUrl && (
-          <div
-            className="absolute inset-0 opacity-35"
-            style={{
-              backgroundImage: `url(${wallTextureUrl})`,
-              backgroundRepeat: 'repeat',
-              backgroundSize: '128px 128px',
-            }}
-          />
-        )}
-
-        {/* Lambertian Diffuse Spotlight Zone (fades out when lamp is off; gentle spill on side cards) */}
+      {/* Fine archival cotton paper tooth on outer cardstock only */}
+      {paperTextureUrl && (
         <div
-          className={`absolute inset-0 transition-opacity duration-500 ${isIlluminated
-              ? 'opacity-100'
-              : isLampOn && !isActive
-                ? 'opacity-40'
-                : 'opacity-0'
-            }`}
-        >
-          {/* Outer cone mask wrapper (separate from inner blur so CSS blur never eats mask opacity!) */}
-          <div
-            className="absolute inset-0"
-            style={{
-              WebkitMaskImage:
-                'conic-gradient(from 0deg at 50% -26%, transparent 0deg, transparent 122deg, rgba(0,0,0,0.5) 136deg, #000 148deg, #000 212deg, rgba(0,0,0,0.5) 224deg, transparent 238deg, transparent 360deg)',
-              maskImage:
-                'conic-gradient(from 0deg at 50% -26%, transparent 0deg, transparent 122deg, rgba(0,0,0,0.5) 136deg, #000 148deg, #000 212deg, rgba(0,0,0,0.5) 224deg, transparent 238deg, transparent 360deg)',
-            }}
-          >
-            <div
-              className="absolute -inset-6 blur-xl"
-              style={{
-                background: `radial-gradient(ellipse 92% 84% at 50% 50%, ${palette.wallCore} 0%, ${palette.wallCore} 34%, ${palette.wallLit} 68%, ${palette.wallConeEdge} 92%, transparent 100%)`,
-              }}
-            />
-          </div>
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[1] rounded-[inherit]"
+          style={{
+            backgroundImage: `url(${paperTextureUrl})`,
+            backgroundRepeat: 'repeat',
+            backgroundSize: '128px 128px',
+            opacity: palette.isLightStock ? 0.9 : 0.85,
+          }}
+        />
+      )}
 
-          {/* Soft powdery diffuse pool centered behind the quote paragraph */}
-          <div
-            className="absolute -inset-4 blur-lg"
-            style={{
-              background: `radial-gradient(ellipse 74% 58% at 50% 56%, ${palette.wallHotspot} 0%, ${palette.wallHotspot} 26%, ${palette.wallPool} 62%, transparent 92%)`,
-            }}
-          />
-
-          {/* Raking spotlight reveals fine chalk-matte wall plaster tooth inside the lit pool */}
-          {wallTextureUrl && (
-            <div
-              className="absolute inset-0 opacity-75"
-              style={{
-                backgroundImage: `url(${wallTextureUrl})`,
-                backgroundRepeat: 'repeat',
-                backgroundSize: '128px 128px',
-                WebkitMaskImage:
-                  'radial-gradient(ellipse 82% 72% at 50% 54%, #000 0%, rgba(0,0,0,0.6) 58%, transparent 94%)',
-                maskImage:
-                  'radial-gradient(ellipse 82% 72% at 50% 54%, #000 0%, rgba(0,0,0,0.6) 58%, transparent 94%)',
-              }}
-            />
-          )}
-        </div>
-
-        {/* Soft matte edge definition (zero black vignette!) */}
-        <div className="absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-white/[0.08]" />
-      </div>
-
-      {/* Book Info Header (sits in the narrower upper neck of the beam) */}
+      {/* Top: 1:1 Smooth Sunlit Studio Print Window Holding the Quote Body (zero texture overlay) */}
       <div
-        onClick={(e) => {
-          e.stopPropagation();
-          router.push(`/card/library/detail?bookId=${book.id}`);
+        style={{
+          background: `radial-gradient(ellipse 95% 85% at 28% 18%, ${palette.studioBg} 0%, ${palette.studioBgDeep} 100%)`,
+          boxShadow: palette.isLightStock
+            ? 'inset 0 1px 3px rgba(0,0,0,0.12), 0 1px 0 rgba(255,255,255,0.6)'
+            : 'inset 0 1px 3px rgba(0,0,0,0.28), 0 1px 0 rgba(255,255,255,0.08)',
         }}
-        className={`relative z-10 flex items-center gap-4 pb-3.5 mb-3.5 cursor-pointer group shrink-0 transition-opacity duration-500 ${isIlluminated ? 'opacity-95' : isLampOn && !isActive ? 'opacity-75' : 'opacity-58'
-          }`}
+        className="relative z-10 w-full aspect-square shrink-0 rounded-[14px] sm:rounded-[16px] overflow-hidden flex flex-col px-5 py-4 sm:px-6 sm:py-5"
       >
-        <BookCover
-          src={book.cover}
-          alt={book.title}
-          className={`w-15 h-22 sm:w-[74px] sm:h-[104px] flex-shrink-0 transition-all duration-500 group-hover:-translate-y-0.5 group-hover:scale-[1.03] ${isIlluminated ? 'brightness-100' : 'brightness-[0.82]'
-            }`}
+        {/* Soft angled studio daylight sheen (clean & delicate, zero cover texture bleed) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-12 -rotate-[26deg] blur-[16px]"
+          style={{
+            background: palette.isDarkStudio
+              ? 'linear-gradient(180deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.06) 24%, rgba(0,0,0,0.12) 30%, rgba(0,0,0,0.15) 42%, rgba(255,255,255,0.06) 48%, rgba(255,255,255,0.03) 72%, rgba(0,0,0,0.18) 80%, rgba(0,0,0,0.22) 100%)'
+              : 'linear-gradient(180deg, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.34) 26%, rgba(24,20,16,0.035) 32%, rgba(24,20,16,0.045) 42%, rgba(255,255,255,0.36) 48%, rgba(255,255,255,0.18) 74%, rgba(24,20,16,0.04) 82%, rgba(24,20,16,0.06) 100%)',
+          }}
         />
 
-        <div className="flex flex-col justify-center min-w-0 flex-1">
-          <h3 className="text-lg sm:text-xl font-bold text-white/92 leading-snug mb-1 font-title tracking-wide group-hover:text-white transition-colors line-clamp-2">
-            {book.title}
-          </h3>
-          <p className="text-xs sm:text-sm text-white/68 font-normal truncate">
-            {book.author}
-            {t('card.authorSuffix')}
-            {book.translator
-              ? `${t('card.translatorPrefix')}${book.translator}${t('card.translatorSuffix')}`
-              : ''}
-          </p>
-          {book.publisher && (
-            <div className="mt-2 flex">
-              <span
-                style={{
-                  backgroundColor: palette.badgeBg,
-                  color: palette.badgeText,
-                }}
-                className="text-[10px] px-2.5 py-0.5 rounded-md border border-white/12 font-semibold tracking-wider truncate max-w-full"
-              >
-                {book.publisher}
-              </span>
-            </div>
-          )}
-        </div>
+        {/* Soft edge depth vignette & crisp debossed inner rim */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: palette.isDarkStudio
+              ? 'radial-gradient(ellipse 90% 86% at 46% 42%, transparent 45%, rgba(12,10,8,0.16) 100%)'
+              : 'radial-gradient(ellipse 92% 88% at 46% 42%, transparent 55%, rgba(12,10,8,0.05) 100%)',
+            boxShadow: palette.isDarkStudio
+              ? 'inset 0 0 0 1px rgba(255,255,255,0.08)'
+              : 'inset 0 0 0 1px rgba(0,0,0,0.06)',
+          }}
+        />
 
-        {/* Matte subtle divider fading into the shadowed left & right edges */}
-        <div className="absolute bottom-0 inset-x-0 h-px bg-gradient-to-r from-white/[0.02] via-white/12 to-white/[0.02]" />
-      </div>
-
-      {/* Quote Body: Matte Silkscreened Wall Typography */}
-      <div
-        className={`relative z-10 flex-1 flex flex-col overflow-hidden min-h-0 transition-opacity duration-500 ${isIlluminated ? 'opacity-100' : isLampOn && !isActive ? 'opacity-72' : 'opacity-52'
-          }`}
-      >
-        {(chapter || page) && (
-          <QuoteMetadata
-            chapter={chapter}
-            page={page}
-            variant="spotlight"
-            accentColor={palette.accentSoft}
-            className="mb-2.5 shrink-0"
-          />
-        )}
-
+        {/* Editorial Quote Stage Inside the Smooth Print Window */}
         <div
           ref={textStageRef}
-          className={`relative flex-1 min-h-0 flex overflow-hidden ${isFullscreen ? 'flex-col' : 'items-center'
+          className={`relative z-10 flex-1 min-h-0 flex overflow-hidden ${isFullscreen ? 'flex-col' : 'items-center'
             }`}
         >
           {isFullscreen ? (
             <div
               ref={fullscreenScrollRef}
               className={`relative w-full min-h-0 my-auto pr-1 ${isBodyScrollable
-                  ? 'overflow-y-auto overflow-x-hidden touch-pan-y overscroll-y-contain custom-scrollbar'
-                  : 'overflow-hidden'
+                ? 'overflow-y-auto overflow-x-hidden touch-pan-y overscroll-y-contain editorial-card-scrollbar'
+                : 'overflow-hidden'
                 }`}
             >
-              <span className="absolute top-0.5 left-0 w-7 h-6 sm:w-8 sm:h-7 pointer-events-none">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1 left-0 w-6 h-6 sm:w-7 sm:h-7"
+              >
                 <Quote
                   fill="currentColor"
                   strokeWidth={0}
-                  style={{ color: palette.accentSoft }}
-                  className="text-white/80 rotate-180 w-5 h-5 sm:w-6 sm:h-6 transition-colors duration-500"
+                  style={{ color: palette.studioInkMuted }}
+                  className="rotate-180 w-4 h-4 sm:w-5 sm:h-5 opacity-75 transition-colors duration-300"
                 />
               </span>
               <p
-                style={{
-                  textShadow: '0 1px 1px rgba(0, 0, 0, 0.14)',
-                }}
-                className="text-base sm:text-[19px] text-[#F3F4EF] leading-[1.8] tracking-[0.015em] font-body indent-7 sm:indent-9 break-words"
+                style={{ color: palette.studioInk }}
+                className="text-[15px] sm:text-[17.5px] leading-[1.88] tracking-[0.022em] font-body indent-6 sm:indent-7 break-words"
               >
                 {content}
               </p>
             </div>
           ) : (
             <div className="relative w-full">
-              <span className="absolute top-1 left-0 w-6 h-6 sm:w-7 sm:h-7 pointer-events-none">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1 left-0 w-5 h-5 sm:w-6 sm:h-6"
+              >
                 <Quote
                   fill="currentColor"
                   strokeWidth={0}
-                  style={{ color: palette.accentSoft }}
-                  className="text-white/80 rotate-180 w-4 h-4 sm:w-5 sm:h-5 transition-colors duration-500"
+                  style={{ color: palette.studioInkMuted }}
+                  className="rotate-180 w-3.5 h-3.5 sm:w-4 sm:h-4 opacity-75 transition-colors duration-300"
                 />
               </span>
               <p
                 ref={paragraphRef}
                 style={{
+                  color: palette.studioInk,
                   display: '-webkit-box',
                   WebkitBoxOrient: 'vertical',
                   WebkitLineClamp: clampLines,
                   overflow: 'hidden',
-                  textShadow: '0 1px 1px rgba(0, 0, 0, 0.14)',
                 }}
-                className="text-[15px] sm:text-[18px] text-[#F3F4EF] leading-[1.75] tracking-[0.015em] font-body indent-6 sm:indent-8 break-words"
+                className="text-[14px] sm:text-[15.5px] leading-[1.88] tracking-[0.022em] font-body indent-5 sm:indent-6 break-words"
               >
                 {content}
               </p>
             </div>
           )}
         </div>
+
+        {hasLocation && (
+          <div
+            style={{ color: palette.studioInkMuted }}
+            className="relative z-10 mt-2.5 flex items-center justify-end gap-1.5 text-[10px] sm:text-[11px] tracking-[0.05em] shrink-0 min-w-0 truncate"
+          >
+            {chapter && <span className="truncate">{chapter}</span>}
+            {chapter && pageLabel && <span className="opacity-50">·</span>}
+            {pageLabel && <span className="shrink-0">{pageLabel}</span>}
+          </div>
+        )}
+      </div>
+
+      {/* Bottom: Flat Book Cover & Unified Metadata on the Textured Archival Cardstock */}
+      <div
+        onClick={handleNavigateBook}
+        className="relative z-10 flex-1 min-h-0 w-full pt-3 pb-1 px-1.5 sm:pt-3.5 sm:pb-1.5 sm:px-2 grid grid-cols-2 items-center gap-3 sm:gap-4 cursor-pointer"
+      >
+        {/* Left 50%: Clean Flat Book Cover */}
+        <div className="w-full h-full min-h-0 flex items-center justify-center">
+          <div className="relative w-[65%] sm:w-[68%] max-w-[150px] max-h-full aspect-[7/10] flex items-center justify-center">
+            <BookCover
+              src={book.cover}
+              alt={book.title}
+              author={book.author}
+              flat
+              roundedClassName="rounded-[5px] sm:rounded-[6px]"
+              className="w-full h-full"
+            />
+          </div>
+        </div>
+
+        {/* Right 50%: Unified Editorial Metadata Block (Title, Author, Translator, Publisher, ISBN) */}
+        <div className="w-full min-w-0 flex flex-col justify-center items-center text-center py-0.5">
+          <div className="w-full min-w-0">
+            <h3
+              style={{ color: palette.inkPrimary }}
+              className={`${isFullscreen
+                ? 'text-[17px] sm:text-[20px]'
+                : 'text-[16px] sm:text-[18px]'
+                } font-bold leading-[1.2] font-title tracking-[-0.02em] line-clamp-2`}
+            >
+              {book.title}
+            </h3>
+
+            <div
+              style={{ color: palette.inkSecondary }}
+              className="mt-1 sm:mt-1.5 flex flex-col items-center gap-0.5 text-[11px] sm:text-[12px] font-medium leading-[1.35] tracking-[0.01em]"
+            >
+              <p className="w-full line-clamp-1">{authorText}</p>
+              {translatorText && (
+                <p className="w-full line-clamp-1">{translatorText}</p>
+              )}
+            </div>
+          </div>
+
+          {(book.publisher || cleanIsbn) && (
+            <div
+              style={{ color: palette.inkMuted }}
+              className="mt-2 sm:mt-2.5 w-full flex flex-col items-center gap-0.5 min-w-0"
+            >
+              {book.publisher && (
+                <p className="w-full text-[10px] sm:text-[10.5px] leading-[1.35] line-clamp-1">
+                  {book.publisher}
+                </p>
+              )}
+              {cleanIsbn && (
+                <p className="w-full font-mono tabular-nums text-[9px] sm:text-[9.5px] tracking-[0.03em] truncate">
+                  ISBN {cleanIsbn}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       <style jsx global>{`
-        .custom-scrollbar::-webkit-scrollbar {
-          width: 4px;
+        .editorial-card-scrollbar::-webkit-scrollbar {
+          width: 3.5px;
         }
-        .custom-scrollbar::-webkit-scrollbar-track {
+        .editorial-card-scrollbar::-webkit-scrollbar-track {
           background: transparent;
         }
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-          background: rgba(255, 255, 255, 0.28);
+        .editorial-card-scrollbar::-webkit-scrollbar-thumb {
+          background: var(--card-scroll-thumb, rgba(128, 128, 128, 0.35));
           border-radius: 10px;
         }
       `}</style>

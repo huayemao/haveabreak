@@ -36,33 +36,34 @@ export interface VolumetricSpotlightProps {
   accentGlow?: string;
   trackKey?: string | number;
   /**
-   * Element the lamp should hang just above. The suspension cord auto-lengthens so the
-   * shade's bottom rim sits `anchorGap` px above this element's top edge.
+   * Container holding `[data-quote-card-body]` card surfaces.
+   * VolumetricSpotlight automatically adjusts its cord length to hover `anchorGap` px above
+   * the active card and projects real-time world-space light onto all visible card surfaces.
    */
   anchorRef?: React.RefObject<HTMLElement | null>;
-  /** Optional descendant selector inside `anchorRef` to measure instead (e.g. the visible card body). */
+  /** Selector for the primary active card used to govern suspension cord height. */
   anchorSelector?: string;
-  /** Gap in px between the shade's light-emitting rim and the anchor's top edge. */
+  /** Gap in px between the shade's light-emitting rim and the active card's top edge. */
   anchorGap?: number;
 }
 
-const DUST_COUNT = 20;
+const DUST_COUNT = 18;
 const MIN_CORD_PX = 10;
 const DEFAULT_CORD_PX = 18;
-/** Pivot-to-rim distance of the original short-cord lamp; used to keep sway displacement natural. */
-const REFERENCE_SWING_RADIUS = 48;
-const ANCHOR_MEASURE_INTERVAL_MS = 160;
+const DEFAULT_ANCHOR_GAP = 44;
+const REFERENCE_SWING_RADIUS = 56;
+const CARD_QUERY_INTERVAL_MS = 160;
 
 function createDustMotes(): DustMote[] {
   const list: DustMote[] = [];
   for (let i = 0; i < DUST_COUNT; i += 1) {
     list.push({
       x: 0.28 + Math.random() * 0.44,
-      y: 0.04 + Math.random() * 0.42,
+      y: 0.04 + Math.random() * 0.80,
       vx: (Math.random() - 0.5) * 0.00012,
       vy: -0.00005 - Math.random() * 0.00011,
-      radius: 0.6 + Math.random() * 1.1,
-      alpha: 0.22 + Math.random() * 0.42,
+      radius: 0.6 + Math.random() * 1.0,
+      alpha: 0.20 + Math.random() * 0.38,
       phase: Math.random() * Math.PI * 2,
       twinkleSpeed: 0.6 + Math.random() * 1.2,
     });
@@ -72,12 +73,37 @@ function createDustMotes(): DustMote[] {
 
 const LAMP_OPTICS: Record<
   VintageLampStyle,
-  { openingHalfRatio: number; rimYRatio: number }
+  {
+    openingHalfRatio: number;
+    rimYRatio: number;
+    coneSlope: number;
+    tintRgb: string;
+  }
 > = {
-  banker: { openingHalfRatio: 0.30, rimYRatio: 0.73 },
-  pleated: { openingHalfRatio: 0.28, rimYRatio: 0.71 },
-  bauhaus: { openingHalfRatio: 0.20, rimYRatio: 0.75 },
-  enamel: { openingHalfRatio: 0.33, rimYRatio: 0.70 },
+  banker: {
+    openingHalfRatio: 0.30,
+    rimYRatio: 0.73,
+    coneSlope: 0.58,
+    tintRgb: '255, 249, 234',
+  },
+  pleated: {
+    openingHalfRatio: 0.29,
+    rimYRatio: 0.71,
+    coneSlope: 0.64,
+    tintRgb: '255, 251, 242',
+  },
+  bauhaus: {
+    openingHalfRatio: 0.21,
+    rimYRatio: 0.75,
+    coneSlope: 0.48,
+    tintRgb: '246, 249, 255',
+  },
+  enamel: {
+    openingHalfRatio: 0.34,
+    rimYRatio: 0.70,
+    coneSlope: 0.68,
+    tintRgb: '255, 247, 228',
+  },
 };
 
 /**
@@ -98,7 +124,6 @@ export function VintageLampShadeSvg({
   if (style === 'banker') {
     const glassId = `banker-glass-${uid}`;
     const capId = `pewter-cap-${uid}`;
-    // 1920s Library Banker's Cased Emerald-Jade Glass Shade with Brushed Pewter Collar
     return (
       <svg viewBox="0 0 80 44" fill="none" className={className}>
         <defs>
@@ -114,24 +139,20 @@ export function VintageLampShadeSvg({
             <stop offset="100%" stopColor="#2B313D" />
           </linearGradient>
         </defs>
-        {/* Finial & stepped gallery collar */}
         <rect x="36" y="2" width="8" height="5" rx="1.5" fill={`url(#${capId})`} />
         <path d="M29 7H51L54 12H26L29 7Z" fill={`url(#${capId})`} />
-        {/* Stepped Emerald Cased-Glass Shade */}
         <path
           d="M24 12H56L68 31C68.8 32.3 67.9 34 66.3 34H13.7C12.1 34 11.2 32.3 12 31L24 12Z"
           fill={`url(#${glassId})`}
           stroke={isOn ? 'rgba(167, 243, 208, 0.35)' : 'rgba(255,255,255,0.1)'}
           strokeWidth="0.9"
         />
-        {/* Specular glass reflection streak */}
         <path
           d="M28 14L20 31"
           stroke="rgba(255,255,255,0.28)"
           strokeWidth="2"
           strokeLinecap="round"
         />
-        {/* Porcelain white inner liner glow at bottom opening */}
         <ellipse
           cx="40"
           cy="34"
@@ -146,7 +167,6 @@ export function VintageLampShadeSvg({
 
   if (style === 'pleated') {
     const opalId = `opal-shade-${uid}`;
-    // French Vintage Fluted Pleated Milk-Glass Bell Shade
     return (
       <svg viewBox="0 0 80 44" fill="none" className={className}>
         <defs>
@@ -156,17 +176,14 @@ export function VintageLampShadeSvg({
             <stop offset="100%" stopColor={isOn ? '#F8FAFC' : '#282E3A'} />
           </linearGradient>
         </defs>
-        {/* Antique dark-pewter gallery crown */}
         <path d="M35 2H45V7H35V2Z" fill="#525B6C" />
         <path d="M30 7C30 5.5 50 5.5 50 7L52 11H28L30 7Z" fill="#687387" />
-        {/* Scalloped pleated milk-glass umbrella */}
         <path
           d="M28 11H52L69 31C65 34.5 59 34.5 55 32C51 34.8 45 34.8 40 32.2C35 34.8 29 34.8 25 32C21 34.5 15 34.5 11 31L28 11Z"
           fill={`url(#${opalId})`}
           stroke={isOn ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.14)'}
           strokeWidth="0.8"
         />
-        {/* Delicate pleat ribs */}
         <path
           d="M33 11L25 32M37.5 11L34 33M42.5 11L46 33M47 11L55 32"
           stroke={isOn ? 'rgba(100,116,139,0.35)' : 'rgba(15,23,42,0.45)'}
@@ -181,7 +198,6 @@ export function VintageLampShadeSvg({
 
   if (style === 'bauhaus') {
     const phId = `ph-metal-${uid}`;
-    // Danish PH-Inspired 3-Tier Concentric Louver Pendant
     return (
       <svg viewBox="0 0 80 44" fill="none" className={className}>
         <defs>
@@ -192,23 +208,19 @@ export function VintageLampShadeSvg({
             <stop offset="100%" stopColor="#232834" />
           </linearGradient>
         </defs>
-        {/* Top stem */}
         <rect x="37" y="2" width="6" height="8" rx="2" fill="#555E70" />
-        {/* Upper wide dish */}
         <path
           d="M8 23C16 11 64 11 72 23C58 21.5 22 21.5 8 23Z"
           fill={`url(#${phId})`}
           stroke="rgba(255,255,255,0.18)"
           strokeWidth="0.7"
         />
-        {/* Middle louver tier */}
         <path
           d="M17 29.5C24 22 56 22 63 29.5C51 28.5 29 28.5 17 29.5Z"
           fill={`url(#${phId})`}
           stroke={isOn ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.12)'}
           strokeWidth="0.7"
         />
-        {/* Lower diffuser cone + soft inner glow */}
         <path
           d="M27 34.5C32 30 48 30 53 34.5H27Z"
           fill={isOn ? '#E2E8F0' : '#3B4252'}
@@ -220,7 +232,6 @@ export function VintageLampShadeSvg({
     );
   }
 
-  // 'enamel': Kissaten Vintage Matte-Iron Barn Shade with Rolled Porcelain Inner Rim
   const enamelId = `enamel-dome-${uid}`;
   return (
     <svg viewBox="0 0 80 44" fill="none" className={className}>
@@ -232,17 +243,14 @@ export function VintageLampShadeSvg({
           <stop offset="100%" stopColor="#141820" />
         </linearGradient>
       </defs>
-      {/* Socket neck */}
       <rect x="36" y="2" width="8" height="6" rx="1.5" fill="#464E5F" />
       <path d="M32 8H48L50 12H30L32 8Z" fill="#2D3340" />
-      {/* Wide spun-enamel dome */}
       <path
         d="M30 12H50C61 15 68 23 70 32H10C12 23 19 15 30 12Z"
         fill={`url(#${enamelId})`}
         stroke="rgba(255,255,255,0.14)"
         strokeWidth="0.8"
       />
-      {/* Porcelain-white inner reflector rim */}
       <ellipse
         cx="40"
         cy="32.5"
@@ -259,25 +267,37 @@ export function VintageLampShadeSvg({
   );
 }
 
+interface TrackedCardSurface {
+  el: HTMLElement;
+  isActive: boolean;
+  baseRadius: number;
+  offsetW: number;
+}
+
+interface MeasuredCardRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  radius: number;
+  isActive: boolean;
+}
+
 export default function VolumetricSpotlight({
   isOn = true,
   lampStyle = 'banker',
   accentGlow = 'hsla(220, 40%, 50%, 0.16)',
   trackKey,
   anchorRef,
-  anchorSelector,
-  anchorGap = 18,
+  anchorSelector = '[data-quote-card-body="active"]',
+  anchorGap = DEFAULT_ANCHOR_GAP,
 }: VolumetricSpotlightProps) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const backCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const frontCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const lampWrapRef = useRef<HTMLDivElement | null>(null);
   const cordRef = useRef<HTMLDivElement | null>(null);
   const shadeBoxRef = useRef<HTMLDivElement | null>(null);
   const prefersReducedMotion = useReducedMotion();
-
-  const anchorConfigRef = useRef({ anchorRef, anchorSelector, anchorGap });
-  useEffect(() => {
-    anchorConfigRef.current = { anchorRef, anchorSelector, anchorGap };
-  }, [anchorRef, anchorSelector, anchorGap]);
 
   const isOnRef = useRef(isOn);
   useEffect(() => {
@@ -289,11 +309,18 @@ export default function VolumetricSpotlight({
     lampStyleRef.current = lampStyle;
   }, [lampStyle]);
 
+  const anchorConfigRef = useRef({ anchorRef, anchorSelector, anchorGap });
+  useEffect(() => {
+    anchorConfigRef.current = { anchorRef, anchorSelector, anchorGap };
+  }, [anchorRef, anchorSelector, anchorGap]);
+
   const swayVelRef = useRef(0);
   const swayAngleRef = useRef(0);
   const prevTrackKeyRef = useRef(trackKey);
+  const needsCardQueryRef = useRef(true);
 
   useEffect(() => {
+    needsCardQueryRef.current = true;
     if (prevTrackKeyRef.current !== trackKey) {
       prevTrackKeyRef.current = trackKey;
       swayVelRef.current += (Math.random() > 0.5 ? 1 : -1) * 0.028;
@@ -301,10 +328,12 @@ export default function VolumetricSpotlight({
   }, [trackKey]);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const backCanvas = backCanvasRef.current;
+    const frontCanvas = frontCanvasRef.current;
+    if (!backCanvas || !frontCanvas) return;
+    const backCtx = backCanvas.getContext('2d');
+    const frontCtx = frontCanvas.getContext('2d');
+    if (!backCtx || !frontCtx) return;
 
     const motes = createDustMotes();
     let rafId = 0;
@@ -312,15 +341,15 @@ export default function VolumetricSpotlight({
     let lastTime = performance.now();
 
     let pivotY = 0;
-    let shadeTopOffset = 14;
-    let shadeW = 68;
-    let shadeH = 38;
+    let shadeTopOffset = DEFAULT_CORD_PX - 2;
+    let shadeW = 82;
+    let shadeH = 46;
 
-    // Auto-adjusting suspension cord (lowers / raises the lamp to hover just above the card)
     let cordLen = DEFAULT_CORD_PX;
     let targetCordLen = DEFAULT_CORD_PX;
     let hasAnchorMeasurement = false;
-    let lastAnchorMeasure = -Infinity;
+    let lastCardQueryTime = -Infinity;
+    let trackedCards: TrackedCardSurface[] = [];
 
     const measureLampGeometry = () => {
       const wrapEl = lampWrapRef.current;
@@ -329,45 +358,51 @@ export default function VolumetricSpotlight({
         pivotY = wrapEl.offsetTop;
       }
       if (shadeEl) {
-        shadeTopOffset = shadeEl.offsetTop;
-        shadeW = shadeEl.offsetWidth || 68;
-        shadeH = shadeEl.offsetHeight || 38;
+        shadeW = shadeEl.offsetWidth || 82;
+        shadeH = shadeEl.offsetHeight || 46;
       }
     };
 
-    const measureAnchor = () => {
-      const { anchorRef: ref, anchorSelector: selector, anchorGap: gap } = anchorConfigRef.current;
-      const root = ref?.current;
-      if (!root) return;
-      const target = selector ? root.querySelector<HTMLElement>(selector) : root;
-      if (!target) return; // e.g. between AnimatePresence slides: keep the previous height
-      const rect = target.getBoundingClientRect();
-      if (rect.height <= 0) return;
-
-      const optics = LAMP_OPTICS[lampStyleRef.current] ?? LAMP_OPTICS.banker;
-      // The shade overlaps the cord by 2px (-mt-0.5); place its light-emitting rim `gap` px above the card.
-      const desired = rect.top - gap - shadeH * optics.rimYRatio - pivotY + 2;
-      const maxCord = Math.max(MIN_CORD_PX, window.innerHeight * 0.6);
-      targetCordLen = Math.max(MIN_CORD_PX, Math.min(maxCord, desired));
-
-      if (!hasAnchorMeasurement) {
-        // Snap on first measurement so the lamp doesn't visibly drop on every page entry
-        hasAnchorMeasurement = true;
-        cordLen = targetCordLen;
+    const queryCardElements = () => {
+      const root = anchorConfigRef.current.anchorRef?.current;
+      if (!root) {
+        trackedCards = [];
+        return;
       }
+      const nodes = root.querySelectorAll<HTMLElement>('[data-quote-card-body]');
+      const list: TrackedCardSurface[] = [];
+      nodes.forEach((el) => {
+        const style = window.getComputedStyle(el);
+        if (style.visibility === 'hidden') return;
+        const baseRadius = parseFloat(style.borderTopLeftRadius) || 26;
+        list.push({
+          el,
+          isActive: el.dataset.quoteCardBody === 'active',
+          baseRadius,
+          offsetW: el.offsetWidth || 0,
+        });
+      });
+      trackedCards = list;
     };
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = window.innerWidth;
       const h = window.innerHeight;
-      canvas.width = Math.floor(w * dpr);
-      canvas.height = Math.floor(h * dpr);
-      canvas.style.width = `${w}px`;
-      canvas.style.height = `${h}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      for (const [cvs, c] of [
+        [backCanvas, backCtx],
+        [frontCanvas, frontCtx],
+      ] as const) {
+        cvs.width = Math.floor(w * dpr);
+        cvs.height = Math.floor(h * dpr);
+        cvs.style.width = `${w}px`;
+        cvs.style.height = `${h}px`;
+        c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
       measureLampGeometry();
-      lastAnchorMeasure = -Infinity;
+      needsCardQueryRef.current = true;
     };
 
     resize();
@@ -377,18 +412,65 @@ export default function VolumetricSpotlight({
       const dt = Math.min(50, now - lastTime);
       lastTime = now;
       const t = now * 0.001;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
 
-      // Re-measure the card position periodically (handles layout shifts, pull-to-refresh, slide changes)
-      if (anchorConfigRef.current.anchorRef && now - lastAnchorMeasure >= ANCHOR_MEASURE_INTERVAL_MS) {
-        lastAnchorMeasure = now;
-        measureAnchor();
+      // 1. READ PHASE (before any DOM style writes so getBoundingClientRect triggers zero reflow)
+      if (
+        anchorConfigRef.current.anchorRef &&
+        (needsCardQueryRef.current || now - lastCardQueryTime >= CARD_QUERY_INTERVAL_MS)
+      ) {
+        needsCardQueryRef.current = false;
+        lastCardQueryTime = now;
+        queryCardElements();
       }
 
+      const cardRects: MeasuredCardRect[] = [];
+      let activeCardRect: MeasuredCardRect | null = null;
+      for (let i = 0; i < trackedCards.length; i += 1) {
+        const item = trackedCards[i];
+        if (!item.el.isConnected) continue;
+        const r = item.el.getBoundingClientRect();
+        if (r.width <= 4 || r.height <= 4) continue;
+        const scale = item.offsetW > 0 ? r.width / item.offsetW : 1;
+        const entry: MeasuredCardRect = {
+          left: r.left,
+          top: r.top,
+          width: r.width,
+          height: r.height,
+          radius: item.baseRadius * scale,
+          isActive: item.isActive,
+        };
+        cardRects.push(entry);
+        if (item.isActive && !activeCardRect) {
+          activeCardRect = entry;
+        }
+      }
+
+      const optics = LAMP_OPTICS[lampStyleRef.current] ?? LAMP_OPTICS.banker;
+
+      if (activeCardRect) {
+        const cardCenterDist = Math.abs(activeCardRect.left + activeCardRect.width * 0.5 - w * 0.5);
+        // Avoid bobbing the cord mid-swipe when the active card is dragged far off-center
+        if (!hasAnchorMeasurement || cardCenterDist < activeCardRect.width * 0.35) {
+          const gap = anchorConfigRef.current.anchorGap;
+          const desired = activeCardRect.top - gap - shadeH * optics.rimYRatio - pivotY + 2;
+          const maxCord = Math.max(MIN_CORD_PX, h * 0.58);
+          targetCordLen = Math.max(MIN_CORD_PX, Math.min(maxCord, desired));
+
+          if (!hasAnchorMeasurement) {
+            hasAnchorMeasurement = true;
+            cordLen = targetCordLen;
+          }
+        }
+      }
+
+      // 2. PHYSICS & DOM WRITE PHASE
       if (hasAnchorMeasurement) {
         if (prefersReducedMotion) {
           cordLen = targetCordLen;
         } else {
-          cordLen += (targetCordLen - cordLen) * Math.min(1, dt * 0.006);
+          cordLen += (targetCordLen - cordLen) * Math.min(1, dt * 0.007);
         }
         if (cordRef.current) {
           const next = `${cordLen.toFixed(1)}px`;
@@ -410,7 +492,6 @@ export default function VolumetricSpotlight({
         swayAngleRef.current = 0;
       }
 
-      const optics = LAMP_OPTICS[lampStyleRef.current] ?? LAMP_OPTICS.banker;
       const distToRim = shadeTopOffset + shadeH * optics.rimYRatio;
       const swayScale = Math.min(
         1,
@@ -419,9 +500,6 @@ export default function VolumetricSpotlight({
       const idleBreath = prefersReducedMotion ? 0 : Math.sin(t * 0.55) * 0.009;
       const totalAngle = (swayAngleRef.current + idleBreath) * swayScale;
 
-      // IMPORTANT: Do NOT put translateX(-50%) here because Tailwind v4's `-translate-x-1/2`
-      // uses CSS `translate: -50% 0` (which is additive with `transform`, previously shifting the
-      // SVG lamp 38px off-center away from the light beam!).
       if (lampWrapRef.current) {
         lampWrapRef.current.style.transform = `rotate(${(
           (totalAngle * 180) /
@@ -429,85 +507,123 @@ export default function VolumetricSpotlight({
         ).toFixed(2)}deg)`;
       }
 
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      ctx.clearRect(0, 0, w, h);
+      // 3. CANVAS RENDERING PHASE (Back Air Canvas z-[5] + Front Card Surface Projection z-[15])
+      backCtx.clearRect(0, 0, w, h);
+      frontCtx.clearRect(0, 0, w, h);
 
       if (powerLevel > 0.005) {
         const pivotX = w * 0.5;
         const openingHalfW = shadeW * optics.openingHalfRatio;
-
-        // Exact world coordinates of the kept vintage lamp shade's bottom opening rim
-        // tucked ~2px behind the z-20 SVG shade so light pours seamlessly out of the shade itself
         const rimCos = Math.cos(totalAngle);
         const rimSin = Math.sin(totalAngle);
         const originX = pivotX - rimSin * distToRim;
         const originY = pivotY + rimCos * distToRim;
 
-        const beamLength = h * 0.72;
-        // Match the ~30deg gallery cone angle painted onto QuoteCard
-        const halfSpread = Math.min(w * 0.48, beamLength * 0.58);
-        const aimShiftX = -Math.sin(totalAngle) * beamLength * 0.65;
+        const beamLength = Math.max(h * 0.72, h - originY + 80);
+        const topHalf = openingHalfW * 0.96;
+        const halfSpread = topHalf + beamLength * optics.coneSlope;
+        const aimShiftX = -Math.sin(totalAngle) * beamLength * 0.68;
 
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-
-        // 1. Cohesive, Feather-Soft Atmospheric Air Cone (blurred so there are zero stepped edges!)
-        // Rendered at z-[5] BEHIND the z-10 QuoteCard so air haze only appears in the dark room
-        // above/around the card, while the card surface itself lights up natively.
-        ctx.save();
-        if ('filter' in ctx) {
-          ctx.filter = 'blur(14px)';
-        }
-        const topHalf = openingHalfW * 0.92;
         const pLeftX = originX - topHalf * rimCos;
         const pLeftY = originY - topHalf * rimSin;
         const pRightX = originX + topHalf * rimCos;
         const pRightY = originY + topHalf * rimSin;
 
-        const grad = ctx.createRadialGradient(
+        // --- A. BACK CANVAS (z-[5]): Atmospheric Tyndall Air Beam & Dust Motes in the Dark Room ---
+        backCtx.save();
+        backCtx.globalCompositeOperation = 'lighter';
+
+        backCtx.save();
+        if ('filter' in backCtx) {
+          backCtx.filter = 'blur(11px)';
+        }
+        const airGrad = backCtx.createRadialGradient(
           originX,
           originY,
           2,
           originX + aimShiftX * 0.45,
-          originY + beamLength * 0.24,
-          beamLength * 0.76,
+          originY + beamLength * 0.22,
+          beamLength * 0.74,
         );
-        grad.addColorStop(0, `rgba(248, 250, 255, ${0.22 * powerLevel})`);
-        grad.addColorStop(0.22, `rgba(242, 246, 252, ${0.11 * powerLevel})`);
-        grad.addColorStop(0.58, `rgba(238, 243, 250, ${0.035 * powerLevel})`);
-        grad.addColorStop(1, 'rgba(238, 243, 250, 0)');
+        airGrad.addColorStop(0, `rgba(${optics.tintRgb}, ${0.30 * powerLevel})`);
+        airGrad.addColorStop(0.18, `rgba(${optics.tintRgb}, ${0.15 * powerLevel})`);
+        airGrad.addColorStop(0.52, `rgba(238, 243, 250, ${0.045 * powerLevel})`);
+        airGrad.addColorStop(1, 'rgba(238, 243, 250, 0)');
 
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.moveTo(pLeftX, pLeftY);
-        ctx.lineTo(pRightX, pRightY);
-        ctx.lineTo(originX + halfSpread + aimShiftX, originY + beamLength);
-        ctx.lineTo(originX - halfSpread + aimShiftX, originY + beamLength);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
+        backCtx.fillStyle = airGrad;
+        backCtx.beginPath();
+        backCtx.moveTo(pLeftX, pLeftY);
+        backCtx.lineTo(pRightX, pRightY);
+        backCtx.lineTo(originX + halfSpread + aimShiftX, originY + beamLength);
+        backCtx.lineTo(originX - halfSpread + aimShiftX, originY + beamLength);
+        backCtx.closePath();
+        backCtx.fill();
+        backCtx.restore();
 
-        // 3. Delicate Silver-Ivory Dust Motes Drifting Through the Beam
+        // Concentrated upper air shaft directly beneath the shade opening
+        backCtx.save();
+        if ('filter' in backCtx) {
+          backCtx.filter = 'blur(5px)';
+        }
+        const innerLen = Math.min(beamLength * 0.34, 180);
+        const innerSpread = topHalf + innerLen * optics.coneSlope;
+        const innerShiftX = -Math.sin(totalAngle) * innerLen * 0.68;
+        const innerGrad = backCtx.createLinearGradient(
+          originX,
+          originY,
+          originX + innerShiftX,
+          originY + innerLen,
+        );
+        innerGrad.addColorStop(0, `rgba(${optics.tintRgb}, ${0.42 * powerLevel})`);
+        innerGrad.addColorStop(0.38, `rgba(${optics.tintRgb}, ${0.18 * powerLevel})`);
+        innerGrad.addColorStop(1, `rgba(${optics.tintRgb}, 0)`);
+
+        backCtx.fillStyle = innerGrad;
+        backCtx.beginPath();
+        backCtx.moveTo(pLeftX, pLeftY);
+        backCtx.lineTo(pRightX, pRightY);
+        backCtx.lineTo(originX + innerSpread + innerShiftX, originY + innerLen);
+        backCtx.lineTo(originX - innerSpread + innerShiftX, originY + innerLen);
+        backCtx.closePath();
+        backCtx.fill();
+
+        const haloRadius = openingHalfW * 1.45;
+        const haloGrad = backCtx.createRadialGradient(
+          originX,
+          originY + 2,
+          1,
+          originX,
+          originY + 5,
+          haloRadius,
+        );
+        haloGrad.addColorStop(0, `rgba(${optics.tintRgb}, ${0.42 * powerLevel})`);
+        haloGrad.addColorStop(0.5, `rgba(${optics.tintRgb}, ${0.14 * powerLevel})`);
+        haloGrad.addColorStop(1, `rgba(${optics.tintRgb}, 0)`);
+        backCtx.fillStyle = haloGrad;
+        backCtx.beginPath();
+        backCtx.arc(originX, originY + 5, haloRadius, 0, Math.PI * 2);
+        backCtx.fill();
+        backCtx.restore();
+
+        // Drifting dust motes in the room air
         for (let i = 0; i < motes.length; i += 1) {
           const m = motes[i];
           if (!prefersReducedMotion) {
             m.x += m.vx * dt * 0.06 + Math.sin(t * 0.65 + m.phase) * 0.0001;
             m.y += m.vy * dt * 0.06;
-            if (m.y < 0.06) {
-              m.y = 0.72;
+            if (m.y < 0.02) {
+              m.y = 0.85;
               m.x = 0.24 + Math.random() * 0.52;
             }
             if (m.x < 0.1) m.x = 0.9;
             if (m.x > 0.9) m.x = 0.1;
           }
 
-          const px = m.x * w;
-          const py = m.y * h;
-          if (py <= originY + 8) continue;
+          const relY = m.y;
+          if (relY <= 0.01 || relY >= 1) continue;
 
-          const relY = (py - originY) / beamLength;
-          if (relY <= 0 || relY >= 1) continue;
+          const px = m.x * w;
+          const py = originY + 6 + relY * beamLength * 0.85;
 
           const coneCenterAtY = originX + aimShiftX * relY;
           const coneRadiusAtY = 22 + halfSpread * 0.92 * relY;
@@ -523,18 +639,140 @@ export default function VolumetricSpotlight({
 
           if (moteLum < 0.03) continue;
 
-          const moteGrad = ctx.createRadialGradient(px, py, 0, px, py, m.radius * 3);
+          const moteGrad = backCtx.createRadialGradient(px, py, 0, px, py, m.radius * 3);
           moteGrad.addColorStop(0, `rgba(255, 255, 255, ${Math.min(0.95, moteLum * 1.25)})`);
           moteGrad.addColorStop(0.45, `rgba(226, 234, 248, ${moteLum * 0.45})`);
           moteGrad.addColorStop(1, 'rgba(226, 234, 248, 0)');
 
-          ctx.fillStyle = moteGrad;
-          ctx.beginPath();
-          ctx.arc(px, py, m.radius * 3, 0, Math.PI * 2);
-          ctx.fill();
+          backCtx.fillStyle = moteGrad;
+          backCtx.beginPath();
+          backCtx.arc(px, py, m.radius * 3, 0, Math.PI * 2);
+          backCtx.fill();
         }
 
-        ctx.restore();
+        backCtx.restore();
+
+        // --- B. FRONT CANVAS (z-[15]): True Scene-Space Spotlight Projected Onto Card Surfaces ---
+        if (cardRects.length > 0) {
+          frontCtx.save();
+          // Nonzero winding over clockwise roundRects forms the exact union of all visible cards
+          // with zero double-blending in overlapping stack regions.
+          frontCtx.beginPath();
+          for (let i = 0; i < cardRects.length; i += 1) {
+            const r = cardRects[i];
+            frontCtx.roundRect(r.left, r.top, r.width, r.height, r.radius);
+          }
+          frontCtx.clip();
+
+          const cardTopY = activeCardRect ? activeCardRect.top : originY + 44;
+          const cardHeight = activeCardRect ? activeCardRect.height : 400;
+          const cardReach = Math.max(280, cardTopY - originY + cardHeight * 1.05);
+          const cardShiftX = -Math.sin(totalAngle) * cardReach * 0.68;
+          const cardSpread = topHalf + cardReach * optics.coneSlope;
+
+          // 1. Ambient shadow falloff outside the spotlight cone (gives unlit card shoulders depth)
+          const focusCenterX = originX - Math.sin(totalAngle) * 120 * 0.68;
+          const focusCenterY = originY + Math.max(90, (cardTopY - originY) + cardHeight * 0.28);
+          const shadowRadius = Math.max(240, cardHeight * 0.85);
+          const shadowGrad = frontCtx.createRadialGradient(
+            focusCenterX,
+            focusCenterY,
+            shadowRadius * 0.24,
+            focusCenterX,
+            focusCenterY,
+            shadowRadius,
+          );
+          shadowGrad.addColorStop(0, 'rgba(5, 7, 12, 0)');
+          shadowGrad.addColorStop(0.55, `rgba(5, 7, 12, ${0.14 * powerLevel})`);
+          shadowGrad.addColorStop(1, `rgba(5, 7, 12, ${0.38 * powerLevel})`);
+          frontCtx.fillStyle = shadowGrad;
+          frontCtx.fillRect(0, 0, w, h);
+
+          // 2. Feathered spotlight cone projected directly from the live lamp rim `(originX, originY)`
+          frontCtx.save();
+          frontCtx.globalCompositeOperation = 'lighter';
+          if ('filter' in frontCtx) {
+            frontCtx.filter = 'blur(16px)';
+          }
+
+          const surfaceConeGrad = frontCtx.createRadialGradient(
+            originX,
+            originY,
+            4,
+            originX + cardShiftX * 0.35,
+            originY + cardReach * 0.22,
+            cardReach,
+          );
+          surfaceConeGrad.addColorStop(0, `rgba(${optics.tintRgb}, ${0.44 * powerLevel})`);
+          surfaceConeGrad.addColorStop(0.16, `rgba(${optics.tintRgb}, ${0.28 * powerLevel})`);
+          surfaceConeGrad.addColorStop(0.45, `rgba(${optics.tintRgb}, ${0.13 * powerLevel})`);
+          surfaceConeGrad.addColorStop(0.78, `rgba(${optics.tintRgb}, ${0.04 * powerLevel})`);
+          surfaceConeGrad.addColorStop(1, `rgba(${optics.tintRgb}, 0)`);
+
+          frontCtx.fillStyle = surfaceConeGrad;
+          frontCtx.beginPath();
+          frontCtx.moveTo(pLeftX, pLeftY);
+          frontCtx.lineTo(pRightX, pRightY);
+          frontCtx.lineTo(originX + cardSpread + cardShiftX, originY + cardReach);
+          frontCtx.lineTo(originX - cardSpread + cardShiftX, originY + cardReach);
+          frontCtx.closePath();
+          frontCtx.fill();
+
+          // Warm incident hotspot right where the beam first lands on the upper card crown
+          const distToCardTop = Math.max(12, cardTopY - originY);
+          const entryX = originX - Math.sin(totalAngle) * distToCardTop * 0.68;
+          const entryY = cardTopY + 14;
+          const entryRadius = Math.max(95, (topHalf + distToCardTop * optics.coneSlope) * 1.65);
+          const entryGrad = frontCtx.createRadialGradient(
+            entryX,
+            cardTopY - 8,
+            4,
+            entryX,
+            entryY,
+            entryRadius,
+          );
+          entryGrad.addColorStop(0, `rgba(${optics.tintRgb}, ${0.26 * powerLevel})`);
+          entryGrad.addColorStop(0.45, `rgba(${optics.tintRgb}, ${0.10 * powerLevel})`);
+          entryGrad.addColorStop(1, `rgba(${optics.tintRgb}, 0)`);
+          frontCtx.fillStyle = entryGrad;
+          frontCtx.beginPath();
+          frontCtx.arc(entryX, entryY, entryRadius, 0, Math.PI * 2);
+          frontCtx.fill();
+          frontCtx.restore();
+
+          // 3. Specular top-rim catchlight tracking the live beam position along the active card's top border
+          if (activeCardRect && activeCardRect.top > originY) {
+            const dy = activeCardRect.top - originY;
+            const beamCenterOnTop = originX - Math.sin(totalAngle) * dy * 0.68;
+            const beamHalfOnTop = (topHalf + dy * optics.coneSlope) * 1.25;
+            const rimLeft = Math.max(
+              activeCardRect.left + activeCardRect.radius * 0.75,
+              beamCenterOnTop - beamHalfOnTop,
+            );
+            const rimRight = Math.min(
+              activeCardRect.left + activeCardRect.width - activeCardRect.radius * 0.75,
+              beamCenterOnTop + beamHalfOnTop,
+            );
+
+            if (rimRight > rimLeft + 8) {
+              const rimGrad = frontCtx.createRadialGradient(
+                beamCenterOnTop,
+                activeCardRect.top + 1,
+                2,
+                beamCenterOnTop,
+                activeCardRect.top + 1,
+                beamHalfOnTop,
+              );
+              rimGrad.addColorStop(0, `rgba(255, 253, 244, ${0.86 * powerLevel})`);
+              rimGrad.addColorStop(0.5, `rgba(${optics.tintRgb}, ${0.38 * powerLevel})`);
+              rimGrad.addColorStop(1, `rgba(${optics.tintRgb}, 0)`);
+              frontCtx.fillStyle = rimGrad;
+              frontCtx.fillRect(rimLeft, activeCardRect.top, rimRight - rimLeft, 1.8);
+            }
+          }
+
+          frontCtx.restore();
+        }
       }
 
       rafId = window.requestAnimationFrame(renderFrame);
@@ -564,28 +802,33 @@ export default function VolumetricSpotlight({
         }}
       />
 
-      {/* Subtle Atmospheric Air Cone in the Dark Room (z-[5], behind QuoteCard z-10 so it NEVER washes out the card!) */}
+      {/* Rear Atmospheric Air Cone & Dust Motes in the Dark Room (z-[5], behind z-10 cards) */}
       <canvas
-        ref={canvasRef}
+        ref={backCanvasRef}
         aria-hidden="true"
         className="fixed inset-0 pointer-events-none z-[5]"
       />
 
-      {/* SINGLE Suspended Vintage Pendant Lamp on a 1px Braided Cord */}
+      {/* World-Space Card Surface Spotlight Projection (z-[15], clipped strictly to card silhouettes) */}
+      <canvas
+        ref={frontCanvasRef}
+        aria-hidden="true"
+        className="fixed inset-0 pointer-events-none z-[15]"
+      />
+
+      {/* SINGLE Suspended Vintage Pendant Lamp on an Auto-Adjusting 1px Braided Cord */}
       <div
         ref={lampWrapRef}
         aria-hidden="true"
         style={{ top: 'env(safe-area-inset-top)' }}
         className="fixed left-1/2 -translate-x-1/2 z-20 origin-top flex flex-col items-center pointer-events-none select-none"
       >
-        {/* Ultra-thin 1px braided suspension cord (auto-adjusts length to hover just above the card) */}
         <div
           ref={cordRef}
           style={{ height: `${DEFAULT_CORD_PX}px` }}
           className="w-px bg-gradient-to-b from-white/10 via-white/30 to-white/45"
         />
 
-        {/* Single Vintage Shade */}
         <div
           ref={shadeBoxRef}
           className="-mt-0.5 drop-shadow-[0_8px_18px_rgba(0,0,0,0.6)]"
@@ -593,7 +836,7 @@ export default function VolumetricSpotlight({
           <VintageLampShadeSvg
             style={lampStyle}
             isOn={isOn}
-            className="w-[68px] h-[38px] sm:w-[76px] sm:h-[42px]"
+            className="w-[82px] h-[46px] sm:w-[94px] sm:h-[52px]"
           />
         </div>
       </div>

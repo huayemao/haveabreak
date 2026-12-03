@@ -3,39 +3,213 @@
 import { useEffect, useState } from 'react';
 import { isTauriBuild } from '@/lib/utils';
 
+export type ArchivalStockId =
+  | 'porcelain'
+  | 'graphite'
+  | 'pine'
+  | 'indigo'
+  | 'apricot'
+  | 'umber'
+  | 'claret'
+  | 'olive';
+
 export interface VibrantPalette {
-  /** Deepest corner shadow of the painted gallery wall, e.g. hsl(155, 52%, 9%) */
+  /** Curated archival cardstock family */
+  stockId: ArchivalStockId;
+  /** Flat matte archival cardstock color */
+  cardBg: string;
+  /** High-contrast sunlit studio backdrop for the 1:1 photographic window */
+  studioBg: string;
+  /** Secondary depth tone for soft studio sunlight falloff */
+  studioBgDeep: string;
+  /** Crisp primary ink inside the 1:1 studio window */
+  studioInk: string;
+  /** Muted secondary ink inside the 1:1 studio window */
+  studioInkMuted: string;
+  /** Whether the 1:1 studio window uses a dark backdrop */
+  isDarkStudio: boolean;
+  /** Complementary framed inset panel color (legacy alias) */
+  insetBg: string;
+  /** Primary editorial ink color on outer cardstock */
+  inkPrimary: string;
+  /** Secondary metadata ink color on outer cardstock */
+  inkSecondary: string;
+  /** Muted colophon / caption ink color on outer cardstock */
+  inkMuted: string;
+  /** Subtle 1px architectural hairline rule */
+  ruleColor: string;
+  /** Emphasized 1px border / scrollbar thumb */
+  ruleStrong: string;
+  /** Whether outer cardstock is light/warm-bright */
+  isLightStock: boolean;
+  /** Legacy compatibility fields kept intact for VolumetricSpotlight & callers */
   wallDeep: string;
-  /** Unlit dark gallery wall base color, e.g. hsl(155, 50%, 13%) */
   wallShadow: string;
-  /** Soft diagonal outer penumbra of the spotlight cone */
   wallConeEdge: string;
-  /** Illuminated body of the spotlight cone on the wall */
   wallLit: string;
-  /** Central axis of the spotlight cone */
   wallCore: string;
-  /** Outer elliptical light pool around the quote text */
   wallPool: string;
-  /** Vivid spotlight hotspot directly behind the quote words */
   wallHotspot: string;
-  /** Legacy compatibility aliases */
   highlight: string;
   primary: string;
   secondary: string;
-  /** Book-specific luminous tint for quote mark & metadata dot */
   accentSoft: string;
-  /** Book-specific translucent pill background */
   badgeBg: string;
-  /** Book-specific crisp light pill text */
   badgeText: string;
-  /** Subtle ambient stage glow matching the cover hue */
   stageGlow: string;
 }
 
-const STORAGE_CACHE_KEY = 'card_cover_palettes_gallery_v8';
+const STORAGE_CACHE_KEY = 'card_cover_palettes_editorial_v16';
 
-// Refined Douban-style fallback hues when cover is unavailable
-const FALLBACK_HUES = [149, 208, 14, 182, 348, 32, 224, 165, 258, 95];
+const FALLBACK_STOCKS: ArchivalStockId[] = [
+  'indigo',
+  'porcelain',
+  'pine',
+  'apricot',
+  'graphite',
+  'umber',
+  'claret',
+  'olive',
+];
+
+interface ArchivalStockSpec {
+  cardBg: string;
+  studioBg: string;
+  studioBgDeep: string;
+  studioInk: string;
+  studioInkMuted: string;
+  isDarkStudio: boolean;
+  inkPrimary: string;
+  inkSecondary: string;
+  inkMuted: string;
+  ruleColor: string;
+  ruleStrong: string;
+  isLightStock: boolean;
+  stageGlow: string;
+}
+
+const ARCHIVAL_STOCKS: Record<ArchivalStockId, ArchivalStockSpec> = {
+  porcelain: {
+    cardBg: '#ECE8E0',
+    studioBg: '#F8F6F1',
+    studioBgDeep: '#EFECE4',
+    studioInk: '#1D1B18',
+    studioInkMuted: 'rgba(29, 27, 24, 0.56)',
+    isDarkStudio: false,
+    inkPrimary: '#201E1B',
+    inkSecondary: 'rgba(32, 30, 27, 0.64)',
+    inkMuted: 'rgba(32, 30, 27, 0.44)',
+    ruleColor: 'rgba(32, 30, 27, 0.14)',
+    ruleStrong: 'rgba(32, 30, 27, 0.30)',
+    isLightStock: true,
+    stageGlow: 'rgba(239, 236, 230, 0.08)',
+  },
+  graphite: {
+    cardBg: '#2B2A27',
+    studioBg: '#E4E2DC',
+    studioBgDeep: '#D5D2CA',
+    studioInk: '#1C1B19',
+    studioInkMuted: 'rgba(28, 27, 25, 0.56)',
+    isDarkStudio: false,
+    inkPrimary: '#EEEDE8',
+    inkSecondary: 'rgba(238, 237, 232, 0.66)',
+    inkMuted: 'rgba(238, 237, 232, 0.44)',
+    ruleColor: 'rgba(238, 237, 232, 0.14)',
+    ruleStrong: 'rgba(238, 237, 232, 0.30)',
+    isLightStock: false,
+    stageGlow: 'rgba(180, 178, 170, 0.08)',
+  },
+  pine: {
+    cardBg: '#384B47',
+    studioBg: '#DCE6E3',
+    studioBgDeep: '#CAD8D4',
+    studioInk: '#162421',
+    studioInkMuted: 'rgba(22, 36, 33, 0.58)',
+    isDarkStudio: false,
+    inkPrimary: '#EFEFE9',
+    inkSecondary: 'rgba(239, 239, 233, 0.68)',
+    inkMuted: 'rgba(239, 239, 233, 0.45)',
+    ruleColor: 'rgba(239, 239, 233, 0.15)',
+    ruleStrong: 'rgba(239, 239, 233, 0.32)',
+    isLightStock: false,
+    stageGlow: 'rgba(92, 132, 122, 0.12)',
+  },
+  indigo: {
+    cardBg: '#26324A',
+    studioBg: '#DCE2EE',
+    studioBgDeep: '#C9D2E3',
+    studioInk: '#161F30',
+    studioInkMuted: 'rgba(22, 31, 48, 0.58)',
+    isDarkStudio: false,
+    inkPrimary: '#EAECF1',
+    inkSecondary: 'rgba(234, 236, 241, 0.66)',
+    inkMuted: 'rgba(234, 236, 241, 0.44)',
+    ruleColor: 'rgba(234, 236, 241, 0.16)',
+    ruleStrong: 'rgba(234, 236, 241, 0.34)',
+    isLightStock: false,
+    stageGlow: 'rgba(78, 102, 152, 0.14)',
+  },
+  apricot: {
+    cardBg: '#EE986A',
+    studioBg: '#F6E6DC',
+    studioBgDeep: '#ECD5C6',
+    studioInk: '#241711',
+    studioInkMuted: 'rgba(36, 23, 17, 0.58)',
+    isDarkStudio: false,
+    inkPrimary: '#1F1714',
+    inkSecondary: 'rgba(31, 23, 20, 0.68)',
+    inkMuted: 'rgba(31, 23, 20, 0.46)',
+    ruleColor: 'rgba(31, 23, 20, 0.16)',
+    ruleStrong: 'rgba(31, 23, 20, 0.34)',
+    isLightStock: true,
+    stageGlow: 'rgba(238, 152, 106, 0.11)',
+  },
+  umber: {
+    cardBg: '#4A3519',
+    studioBg: '#EDE3D2',
+    studioBgDeep: '#DFD1BA',
+    studioInk: '#24190B',
+    studioInkMuted: 'rgba(36, 25, 11, 0.58)',
+    isDarkStudio: false,
+    inkPrimary: '#ECE4D6',
+    inkSecondary: 'rgba(236, 228, 214, 0.68)',
+    inkMuted: 'rgba(236, 228, 214, 0.45)',
+    ruleColor: 'rgba(236, 228, 214, 0.16)',
+    ruleStrong: 'rgba(236, 228, 214, 0.34)',
+    isLightStock: false,
+    stageGlow: 'rgba(148, 108, 54, 0.12)',
+  },
+  claret: {
+    cardBg: '#472528',
+    studioBg: '#ECDFE1',
+    studioBgDeep: '#DECBCF',
+    studioInk: '#281316',
+    studioInkMuted: 'rgba(40, 19, 22, 0.58)',
+    isDarkStudio: false,
+    inkPrimary: '#F0EAE6',
+    inkSecondary: 'rgba(240, 234, 230, 0.68)',
+    inkMuted: 'rgba(240, 234, 230, 0.45)',
+    ruleColor: 'rgba(240, 234, 230, 0.16)',
+    ruleStrong: 'rgba(240, 234, 230, 0.34)',
+    isLightStock: false,
+    stageGlow: 'rgba(136, 68, 72, 0.12)',
+  },
+  olive: {
+    cardBg: '#3C4535',
+    studioBg: '#E1E6DC',
+    studioBgDeep: '#CFD7C8',
+    studioInk: '#1A2116',
+    studioInkMuted: 'rgba(26, 33, 22, 0.58)',
+    isDarkStudio: false,
+    inkPrimary: '#EDEDEA',
+    inkSecondary: 'rgba(237, 237, 234, 0.68)',
+    inkMuted: 'rgba(237, 237, 234, 0.45)',
+    ruleColor: 'rgba(237, 237, 234, 0.16)',
+    ruleStrong: 'rgba(237, 237, 234, 0.34)',
+    isLightStock: false,
+    stageGlow: 'rgba(104, 118, 92, 0.11)',
+  },
+};
 
 const memoryCache = new Map<string, VibrantPalette>();
 let storageLoaded = false;
@@ -44,19 +218,19 @@ function isCompletePalette(v: unknown): v is VibrantPalette {
   if (!v || typeof v !== 'object') return false;
   const p = v as Partial<VibrantPalette>;
   return !!(
-    p.wallDeep &&
-    p.wallShadow &&
-    p.wallConeEdge &&
-    p.wallLit &&
-    p.wallCore &&
-    p.wallPool &&
-    p.wallHotspot &&
-    p.highlight &&
-    p.primary &&
-    p.secondary &&
-    p.accentSoft &&
-    p.badgeBg &&
-    p.badgeText &&
+    p.stockId &&
+    p.cardBg &&
+    p.studioBg &&
+    p.studioBgDeep &&
+    p.studioInk &&
+    p.studioInkMuted &&
+    typeof p.isDarkStudio === 'boolean' &&
+    p.inkPrimary &&
+    p.inkSecondary &&
+    p.inkMuted &&
+    p.ruleColor &&
+    p.ruleStrong &&
+    typeof p.isLightStock === 'boolean' &&
     p.stageGlow
   );
 }
@@ -94,79 +268,280 @@ function saveToCache(key: string, palette: VibrantPalette) {
   }
 }
 
-function hashSeedToHue(seed: string): number {
+function hashSeedToStock(seed: string): ArchivalStockId {
   let hash = 0;
   for (let i = 0; i < seed.length; i += 1) {
     hash = (hash * 31 + seed.charCodeAt(i)) | 0;
   }
-  return FALLBACK_HUES[Math.abs(hash) % FALLBACK_HUES.length];
+  return FALLBACK_STOCKS[Math.abs(hash) % FALLBACK_STOCKS.length];
+}
+
+function buildArchivalPalette(stockId: ArchivalStockId): VibrantPalette {
+  const s = ARCHIVAL_STOCKS[stockId];
+  return {
+    stockId,
+    cardBg: s.cardBg,
+    studioBg: s.studioBg,
+    studioBgDeep: s.studioBgDeep,
+    studioInk: s.studioInk,
+    studioInkMuted: s.studioInkMuted,
+    isDarkStudio: s.isDarkStudio,
+    insetBg: s.studioBg,
+    inkPrimary: s.inkPrimary,
+    inkSecondary: s.inkSecondary,
+    inkMuted: s.inkMuted,
+    ruleColor: s.ruleColor,
+    ruleStrong: s.ruleStrong,
+    isLightStock: s.isLightStock,
+    wallDeep: s.cardBg,
+    wallShadow: s.cardBg,
+    wallConeEdge: s.cardBg,
+    wallLit: s.cardBg,
+    wallCore: s.cardBg,
+    wallPool: s.cardBg,
+    wallHotspot: s.cardBg,
+    highlight: s.cardBg,
+    primary: s.cardBg,
+    secondary: s.studioBg,
+    accentSoft: s.inkSecondary,
+    badgeBg: 'transparent',
+    badgeText: s.inkSecondary,
+    stageGlow: s.stageGlow,
+  };
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, v));
+}
+
+function normHue(h: number): number {
+  return ((h % 360) + 360) % 360;
+}
+
+/** Shortest signed angular delta from `from` to `to` in [-180, 180] */
+function hueDelta(from: number, to: number): number {
+  let d = normHue(to) - normHue(from);
+  if (d > 180) d -= 360;
+  if (d < -180) d += 360;
+  return d;
+}
+
+function hslToRgb(h: number, sPercent: number, lPercent: number): [number, number, number] {
+  const hn = normHue(h) / 360;
+  const s = clamp(sPercent, 0, 100) / 100;
+  const l = clamp(lPercent, 0, 100) / 100;
+
+  if (s === 0) {
+    const v = Math.round(l * 255);
+    return [v, v, v];
+  }
+
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const hue2rgb = (t: number) => {
+    let tt = t;
+    if (tt < 0) tt += 1;
+    if (tt > 1) tt -= 1;
+    if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+    if (tt < 1 / 2) return q;
+    if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+    return p;
+  };
+
+  return [
+    Math.round(hue2rgb(hn + 1 / 3) * 255),
+    Math.round(hue2rgb(hn) * 255),
+    Math.round(hue2rgb(hn - 1 / 3) * 255),
+  ];
+}
+
+function hslToHex(h: number, sPercent: number, lPercent: number): string {
+  const [r, g, b] = hslToRgb(h, sPercent, lPercent);
+  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1).toUpperCase()}`;
+}
+
+function hslToRgba(h: number, sPercent: number, lPercent: number, alpha: number): string {
+  const [r, g, b] = hslToRgb(h, sPercent, lPercent);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+interface CoverColorProfile {
+  hue: number;
+  sat: number;
+  avgLum: number;
+  chromaticRatio: number;
+  secondaryHue: number | null;
+  secondarySat: number;
+}
+
+function selectStockFromCoverTheme(
+  hue: number,
+  sat: number,
+  avgLum: number,
+): ArchivalStockId {
+  if ((avgLum >= 0.62 && sat < 0.28) || (avgLum >= 0.46 && sat < 0.22)) {
+    return 'porcelain';
+  }
+  if (sat < 0.10) {
+    return avgLum >= 0.52 ? 'porcelain' : 'graphite';
+  }
+
+  const h = normHue(Math.round(hue));
+  if (h >= 10 && h < 38 && (avgLum >= 0.36 || sat >= 0.34)) return 'apricot';
+  if (h >= 28 && h < 66) return sat >= 0.28 ? 'umber' : 'olive';
+  if (h >= 66 && h < 132) return 'olive';
+  if (h >= 132 && h < 198) return 'pine';
+  if (h >= 198 && h < 292) return 'indigo';
+  return 'claret';
 }
 
 /**
- * Maps an extracted hue & saturation into a restrained Douban Morandi Matte + Gallery Spotlight palette:
- * - Saturation strictly kept in the calm literary Morandi range [16%..28%] (with extra restraint on
- *   red/orange/magenta hues like 《复活》 -> ~20% dusty rosewood, and green/blue hues like Perfect Days -> ~26% sage)
- * - Unlit wall corners (`wallDeep` / `wallShadow`): deep muted gallery shadow (L = 12%..17%)
- * - Quote hotspot (`wallPool` -> `wallHotspot`): softly illuminated matte wall (L = 40%..46%, slightly lower S
- *   where neutral spotlight light mixes with matte wall paint)
+ * Dynamically synthesizes both outer archival cardstock (`cardBg`) and the inner
+ * 4:3 studio window (`studioBg` / `studioBgDeep`) directly from the cover's extracted
+ * primary & secondary color clusters, while maintaining rich mid-to-deep studio depth
+ * and high-contrast editorial typography.
  */
-function buildDoubanMattePalette(hue: number, sourceSat = 0.45): VibrantPalette {
-  const h = ((Math.round(hue) % 360) + 360) % 360;
+function buildDynamicPaletteFromCover(profile: CoverColorProfile): VibrantPalette {
+  const { hue, sat, avgLum, chromaticRatio, secondaryHue } = profile;
+  const stockId = selectStockFromCoverTheme(hue, sat, avgLum);
+  const h = normHue(hue);
 
-  // Balanced Douban matte depth:
-  // Shadowed outer wall sits at a grounded L ~ 21%..25%,
-  // while the spotlighted quote zone lifts gently to L ~ 39%..45% (rich, calm, never pale or black).
-  let litLight = 41;
-  let shadowLight = 23;
-  if (h >= 55 && h <= 185) {
-    litLight = 38;
-    shadowLight = 21;
-  } else if (h >= 215 && h <= 295) {
-    litLight = 43;
-    shadowLight = 25;
-  }
+  let cardH = h;
+  let cardS = 22;
+  let cardL = 24;
+  let isLightStock = false;
 
-  const isNeutralCover = sourceSat < 0.08;
-  const satRatio = Math.min(1, sourceSat / 0.75);
+  let studioH = h;
+  let studioS = 18;
+  let studioL = 90;
+  let studioDeepL = 84;
+  const isDarkStudio = false;
 
-  let litSat: number;
-  if (isNeutralCover) {
-    litSat = 9;
-  } else if (h <= 32 || h >= 328) {
-    litSat = Math.round(21 + satRatio * 7); // 21%..28% deep dusty rosewood
-  } else if (h > 32 && h < 95) {
-    litSat = Math.round(21 + satRatio * 8); // 21%..29% grounded moss-ochre
+  const isMonochrome = chromaticRatio < 0.06 || sat < 0.09;
+  const isHighKeyPaper = !isMonochrome && ((avgLum >= 0.66 && sat < 0.32) || (avgLum >= 0.58 && sat < 0.20));
+  const isWarmRisograph = !isMonochrome && h >= 8 && h <= 36 && sat >= 0.38 && avgLum >= 0.40;
+
+  if (isMonochrome) {
+    if (avgLum >= 0.54) {
+      // Bright B&W / minimalist white book -> warm porcelain cardstock + airy off-white reading window
+      isLightStock = true;
+      cardH = 38;
+      cardS = 15;
+      cardL = 91;
+      studioH = 38;
+      studioS = 14;
+      studioL = 97;
+      studioDeepL = 93;
+    } else {
+      // Dark B&W / noir book -> matte charcoal cardstock + soft pale stone reading window
+      isLightStock = false;
+      cardH = 34;
+      cardS = 7;
+      cardL = 17;
+      studioH = 36;
+      studioS = 9;
+      studioL = 89;
+      studioDeepL = 83;
+    }
+  } else if (isHighKeyPaper) {
+    // Pale/white cover with chromatic illustration -> tinted archival white cardstock + lighter airy window
+    isLightStock = true;
+    cardH = h;
+    cardS = clamp(sat * 38, 10, 18);
+    cardL = 91;
+
+    const nudge = secondaryHue !== null ? clamp(hueDelta(cardH, secondaryHue) * 0.2, -10, 10) : 0;
+    studioH = normHue(cardH + nudge);
+    studioS = clamp(sat * 36, 10, 18);
+    studioL = 97;
+    studioDeepL = 93;
+  } else if (isWarmRisograph) {
+    // Bright coral/apricot/terracotta cover -> warm risograph cardstock + soft pale peach-cream window
+    isLightStock = true;
+    cardH = h;
+    cardS = clamp(sat * 92, 56, 74);
+    cardL = clamp(62 + (avgLum - 0.40) * 18, 63, 70);
+
+    const nudge = secondaryHue !== null ? clamp(hueDelta(cardH, secondaryHue) * 0.2, -10, 10) : 0;
+    studioH = normHue(cardH + nudge);
+    studioS = clamp(sat * 48, 24, 38);
+    studioL = 92;
+    studioDeepL = 86;
   } else {
-    litSat = Math.round(25 + satRatio * 10); // 25%..35% classic Douban forest sage / slate
+    // General chromatic cover -> rich cover-matched matte cardstock + softly tinted light same-hue reading window
+    isLightStock = false;
+    cardH = h;
+    cardS = clamp(sat * 62, 18, 42);
+    cardL = clamp(18 + avgLum * 12, 19, 28);
+
+    const nudge =
+      secondaryHue !== null
+        ? clamp(hueDelta(cardH, secondaryHue) * 0.2, -12, 12)
+        : 0;
+    studioH = normHue(cardH + nudge);
+    studioS = clamp(cardS * 0.62, 13, 28);
+    studioL = 90;
+    studioDeepL = 84;
   }
 
-  const shadowSat = isNeutralCover ? 8 : Math.max(17, litSat - 2);
-  const hotspotSat = isNeutralCover ? 8 : Math.max(19, litSat - 2);
-  const accentSat = isNeutralCover ? 16 : Math.min(54, litSat + 20);
+  const cardBg = hslToHex(cardH, cardS, cardL);
+  const studioBg = hslToHex(studioH, studioS, studioL);
+  const studioBgDeep = hslToHex(studioH, clamp(studioS + 4, 10, 52), studioDeepL);
 
-  const wallDeep = `hsl(${h}, ${shadowSat}%, ${shadowLight - 2}%)`;
-  const wallShadow = `hsl(${h}, ${shadowSat}%, ${shadowLight}%)`;
-  const wallConeEdge = `hsla(${h}, ${litSat}%, ${litLight - 8}%, 0.72)`;
-  const wallLit = `hsla(${h}, ${litSat}%, ${litLight - 2}%, 0.92)`;
-  const wallCore = `hsla(${h}, ${hotspotSat}%, ${litLight}%, 0.95)`;
-  const wallPool = `hsla(${h}, ${hotspotSat}%, ${litLight}%, 0.52)`;
-  const wallHotspot = `hsla(${h}, ${hotspotSat}%, ${litLight + 3}%, 0.76)`;
+  const studioInk = isDarkStudio
+    ? hslToHex(studioH, clamp(studioS * 0.4, 8, 26), 95)
+    : hslToHex(studioH, clamp(studioS * 0.85, 12, 28), 14);
+  const studioInkMuted = isDarkStudio
+    ? hslToRgba(studioH, clamp(studioS * 0.35, 8, 24), 94, 0.74)
+    : hslToRgba(studioH, clamp(studioS * 0.75, 10, 26), 16, 0.56);
+
+  const inkPrimary = isLightStock
+    ? hslToHex(cardH, clamp(cardS * 0.45, 8, 24), 12)
+    : hslToHex(cardH, clamp(cardS * 0.32, 6, 20), 93);
+  const inkSecondary = isLightStock
+    ? hslToRgba(cardH, clamp(cardS * 0.4, 8, 22), 13, 0.66)
+    : hslToRgba(cardH, clamp(cardS * 0.3, 6, 18), 93, 0.68);
+  const inkMuted = isLightStock
+    ? hslToRgba(cardH, clamp(cardS * 0.35, 8, 20), 13, 0.46)
+    : hslToRgba(cardH, clamp(cardS * 0.28, 6, 18), 93, 0.46);
+  const ruleColor = isLightStock
+    ? hslToRgba(cardH, clamp(cardS * 0.35, 8, 20), 14, 0.15)
+    : hslToRgba(cardH, clamp(cardS * 0.28, 6, 18), 93, 0.16);
+  const ruleStrong = isLightStock
+    ? hslToRgba(cardH, clamp(cardS * 0.35, 8, 20), 14, 0.32)
+    : hslToRgba(cardH, clamp(cardS * 0.28, 6, 18), 93, 0.34);
+
+  const stageGlow = hslToRgba(cardH, clamp(cardS + 10, 12, 48), isLightStock ? 72 : 42, 0.12);
 
   return {
-    wallDeep,
-    wallShadow,
-    wallConeEdge,
-    wallLit,
-    wallCore,
-    wallPool,
-    wallHotspot,
-    highlight: `hsl(${h}, ${litSat}%, ${litLight + 2}%)`,
-    primary: `hsl(${h}, ${litSat}%, ${litLight - 4}%)`,
-    secondary: wallShadow,
-    accentSoft: `hsla(${h}, ${accentSat}%, 88%, 0.92)`,
-    badgeBg: `hsla(${h}, ${isNeutralCover ? 14 : 42}%, 90%, 0.20)`,
-    badgeText: `hsl(${h}, ${isNeutralCover ? 18 : 50}%, 95%)`,
-    stageGlow: `hsla(${h}, ${litSat}%, 46%, 0.18)`,
+    stockId,
+    cardBg,
+    studioBg,
+    studioBgDeep,
+    studioInk,
+    studioInkMuted,
+    isDarkStudio,
+    insetBg: studioBg,
+    inkPrimary,
+    inkSecondary,
+    inkMuted,
+    ruleColor,
+    ruleStrong,
+    isLightStock,
+    wallDeep: cardBg,
+    wallShadow: cardBg,
+    wallConeEdge: cardBg,
+    wallLit: cardBg,
+    wallCore: cardBg,
+    wallPool: cardBg,
+    wallHotspot: cardBg,
+    highlight: cardBg,
+    primary: cardBg,
+    secondary: studioBg,
+    accentSoft: inkSecondary,
+    badgeBg: 'transparent',
+    badgeText: inkSecondary,
+    stageGlow,
   };
 }
 
@@ -197,7 +572,9 @@ function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
   return [h * 60, s, l];
 }
 
-function extractCoverThemeColor(img: HTMLImageElement): { hue: number; sat: number } | null {
+function extractCoverColorProfile(
+  img: HTMLImageElement,
+): CoverColorProfile | null {
   const size = 40;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -208,9 +585,6 @@ function extractCoverThemeColor(img: HTMLImageElement): { hue: number; sat: numb
   ctx.drawImage(img, 0, 0, size, size);
   const { data } = ctx.getImageData(0, 0, size, size);
 
-  // 24 hue buckets (15 deg each). Just like Douban on "Perfect Days":
-  // ignore near-black shadows (l < 0.12) & near-white paper/text (l > 0.90),
-  // so chromatic theme regions (e.g. green canopy, red dress, blue sky) win cleanly.
   const binWeights = new Float64Array(24);
   const binSinSum = new Float64Array(24);
   const binCosSum = new Float64Array(24);
@@ -218,19 +592,33 @@ function extractCoverThemeColor(img: HTMLImageElement): { hue: number; sat: numb
 
   let validPixelCount = 0;
   let chromaticPixelCount = 0;
+  let lumSum = 0;
+  let lumCount = 0;
+
+  // Sample inner [15%..85%] region for average luminance so outer studio white margins don't skew lightness
+  const c0 = Math.floor(size * 0.15);
+  const c1 = Math.ceil(size * 0.85);
 
   for (let i = 0; i < data.length; i += 4) {
     const a = data[i + 3];
     if (a < 128) continue;
 
+    const pxIdx = i / 4;
+    const x = pxIdx % size;
+    const y = (pxIdx - x) / size;
+
     const [h, s, l] = rgbToHsl(data[i], data[i + 1], data[i + 2]);
-    if (l < 0.11 || l > 0.90) continue;
+    if (x >= c0 && x < c1 && y >= c0 && y < c1) {
+      lumSum += l;
+      lumCount += 1;
+    }
+
+    if (l < 0.08 || l > 0.92) continue;
     validPixelCount += 1;
 
-    if (s < 0.10) continue;
+    if (s < 0.09) continue;
     chromaticPixelCount += 1;
 
-    // Favor clear chromatic tones in [0.18 .. 0.78] lightness
     const midLightWeight = Math.max(0.15, 1 - Math.abs(l - 0.46) * 1.35);
     const weight = Math.pow(s, 1.35) * midLightWeight;
     const bin = Math.min(23, Math.floor(h / 15));
@@ -242,18 +630,28 @@ function extractCoverThemeColor(img: HTMLImageElement): { hue: number; sat: numb
     binSatSum[bin] += s * weight;
   }
 
-  // Genuine monochrome B&W cover
-  if (validPixelCount > 20 && chromaticPixelCount / validPixelCount < 0.04) {
-    return { hue: 210, sat: 0.04 };
+  const avgLum = lumCount > 0 ? lumSum / lumCount : 0.42;
+  const chromaticRatio = validPixelCount > 0 ? chromaticPixelCount / validPixelCount : 0;
+
+  if (validPixelCount > 20 && chromaticRatio < 0.05) {
+    return {
+      hue: 210,
+      sat: 0.04,
+      avgLum,
+      chromaticRatio,
+      secondaryHue: null,
+      secondarySat: 0,
+    };
   }
 
+  const smoothedScores = new Float64Array(24);
   let bestBin = -1;
   let bestScore = 0;
   for (let b = 0; b < 24; b += 1) {
-    // Smooth with immediate neighbor bins so hues straddling a 15deg boundary aren't split
     const prev = (b + 23) % 24;
     const next = (b + 1) % 24;
     const smoothed = binWeights[b] + 0.35 * (binWeights[prev] + binWeights[next]);
+    smoothedScores[b] = smoothed;
     if (smoothed > bestScore) {
       bestScore = smoothed;
       bestBin = b;
@@ -261,23 +659,61 @@ function extractCoverThemeColor(img: HTMLImageElement): { hue: number; sat: numb
   }
 
   if (bestBin === -1 || binWeights[bestBin] <= 0.01) {
-    return null;
+    return {
+      hue: 210,
+      sat: 0.05,
+      avgLum,
+      chromaticRatio,
+      secondaryHue: null,
+      secondarySat: 0,
+    };
   }
 
-  const prev = (bestBin + 23) % 24;
-  const next = (bestBin + 1) % 24;
-  const totalW = binWeights[bestBin] + 0.35 * (binWeights[prev] + binWeights[next]);
-  const sinAvg =
-    (binSinSum[bestBin] + 0.35 * (binSinSum[prev] + binSinSum[next])) / totalW;
-  const cosAvg =
-    (binCosSum[bestBin] + 0.35 * (binCosSum[prev] + binCosSum[next])) / totalW;
-  const satAvg =
-    (binSatSum[bestBin] + 0.35 * (binSatSum[prev] + binSatSum[next])) / totalW;
+  const computeBinHueSat = (bin: number) => {
+    const prev = (bin + 23) % 24;
+    const next = (bin + 1) % 24;
+    const totalW = binWeights[bin] + 0.35 * (binWeights[prev] + binWeights[next]);
+    const sinAvg =
+      (binSinSum[bin] + 0.35 * (binSinSum[prev] + binSinSum[next])) / totalW;
+    const cosAvg =
+      (binCosSum[bin] + 0.35 * (binCosSum[prev] + binCosSum[next])) / totalW;
+    const satAvg =
+      (binSatSum[bin] + 0.35 * (binSatSum[prev] + binSatSum[next])) / totalW;
+    let avgHue = (Math.atan2(sinAvg, cosAvg) * 180) / Math.PI;
+    if (avgHue < 0) avgHue += 360;
+    return { hue: avgHue, sat: satAvg };
+  };
 
-  let avgHue = (Math.atan2(sinAvg, cosAvg) * 180) / Math.PI;
-  if (avgHue < 0) avgHue += 360;
+  const primary = computeBinHueSat(bestBin);
 
-  return { hue: avgHue, sat: satAvg };
+  // Find a genuine secondary chromatic cluster at least 45° away from primary
+  let secondBin = -1;
+  let secondScore = 0;
+  for (let b = 0; b < 24; b += 1) {
+    const dist = Math.min(Math.abs(b - bestBin), 24 - Math.abs(b - bestBin));
+    if (dist < 3) continue;
+    if (smoothedScores[b] > secondScore) {
+      secondScore = smoothedScores[b];
+      secondBin = b;
+    }
+  }
+
+  let secondaryHue: number | null = null;
+  let secondarySat = 0;
+  if (secondBin !== -1 && secondScore >= bestScore * 0.16 && binWeights[secondBin] > 0.02) {
+    const sec = computeBinHueSat(secondBin);
+    secondaryHue = sec.hue;
+    secondarySat = sec.sat;
+  }
+
+  return {
+    hue: primary.hue,
+    sat: primary.sat,
+    avgLum,
+    chromaticRatio,
+    secondaryHue,
+    secondarySat,
+  };
 }
 
 const imagePromiseCache = new Map<string, Promise<HTMLImageElement>>();
@@ -419,7 +855,7 @@ export function getInitialVibrantPalette(
   const cacheKey = coverUrl || seed;
   const cached = memoryCache.get(cacheKey);
   if (isCompletePalette(cached)) return cached;
-  return buildDoubanMattePalette(hashSeedToHue(seed), 0.45);
+  return buildArchivalPalette(hashSeedToStock(seed));
 }
 
 export function useVibrantCoverPalette(
@@ -446,19 +882,19 @@ export function useVibrantCoverPalette(
     const runExtraction = async () => {
       try {
         const img = await loadCoverImageForCanvas(coverUrl);
-        const theme = extractCoverThemeColor(img);
-        if (!cancelled && theme) {
-          const palette = buildDoubanMattePalette(theme.hue, theme.sat);
+        const profile = extractCoverColorProfile(img);
+        if (!cancelled && profile) {
+          const palette = buildDynamicPaletteFromCover(profile);
           saveToCache(coverUrl, palette);
           setExtracted({ key: cacheKey, palette });
           return;
         }
       } catch {
-        // Fall through to deterministic Douban-matte fallback
+        // Fall through to deterministic archival stock fallback
       }
 
       if (!cancelled) {
-        const fallback = buildDoubanMattePalette(hashSeedToHue(seed), 0.45);
+        const fallback = buildArchivalPalette(hashSeedToStock(seed));
         saveToCache(coverUrl, fallback);
         setExtracted({ key: cacheKey, palette: fallback });
       }

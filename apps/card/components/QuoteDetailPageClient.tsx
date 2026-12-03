@@ -10,7 +10,6 @@ import {
   Minimize2,
   Play,
   Pause,
-  LampCeiling,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -20,13 +19,6 @@ import React, { useEffect, useState, useRef, useCallback, Suspense } from 'react
 import { useLocale, useTranslations } from 'next-intl';
 import { formatQuoteForCopy, useCopyQuote } from '@haveabreak/card/utils/copyQuote';
 import QuoteCard from './QuoteCard';
-import VolumetricSpotlight, {
-  LAMP_ON_STORAGE_KEY,
-  LAMP_STORAGE_KEY,
-  VINTAGE_LAMP_OPTIONS,
-  VintageLampStyle,
-} from './VolumetricSpotlight';
-import { useVibrantCoverPalette } from '@haveabreak/card/utils/coverPalette';
 import { useSwipeNavigation } from '@haveabreak/utils/hooks/useSwipeNavigation';
 import { useAutoPlay } from '@haveabreak/utils/hooks/useAutoPlay';
 import { checkIsTauriMobile } from '@haveabreak/utils/lib/utils';
@@ -79,28 +71,7 @@ function FullscreenQuoteContent() {
   const initialIndex = bookQuotes.findIndex((q) => q.id === quoteId);
   const [currentIndex, setCurrentIndex] = useState(initialIndex !== -1 ? initialIndex : 0);
   const [direction, setDirection] = useState(1);
-  const [isLampOn, setIsLampOn] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return true;
-    return window.localStorage.getItem(LAMP_ON_STORAGE_KEY) !== 'false';
-  });
-  const [lampStyle, setLampStyle] = useState<VintageLampStyle>(() => {
-    if (typeof window === 'undefined') return 'banker';
-    const saved = window.localStorage.getItem(LAMP_STORAGE_KEY) as VintageLampStyle | null;
-    if (saved && VINTAGE_LAMP_OPTIONS.some((o) => o.id === saved)) return saved;
-    return 'banker';
-  });
   const [showUI, setShowUI] = useState(true);
-
-  const cycleLampStyle = () => {
-    const idx = VINTAGE_LAMP_OPTIONS.findIndex((o) => o.id === lampStyle);
-    const next = VINTAGE_LAMP_OPTIONS[(idx + 1) % VINTAGE_LAMP_OPTIONS.length].id;
-    setLampStyle(next);
-    setIsLampOn(true);
-    try {
-      window.localStorage.setItem(LAMP_STORAGE_KEY, next);
-      window.localStorage.setItem(LAMP_ON_STORAGE_KEY, 'true');
-    } catch { }
-  };
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isTauriMobile] = useState(() => checkIsTauriMobile());
   const uiTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -317,10 +288,6 @@ function FullscreenQuoteContent() {
   };
 
   const currentQuote = bookQuotes[currentIndex] ?? initialQuote;
-  const activePalette = useVibrantCoverPalette(
-    currentQuote ? currentQuote.book.cover : undefined,
-    currentQuote ? `${currentQuote.book.id}-${currentQuote.book.title}` : 'default',
-  );
 
   if (!isRouteActive) return null;
 
@@ -343,20 +310,9 @@ function FullscreenQuoteContent() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="card-theme-dark fixed inset-0 bg-bg-base text-fg-primary z-[100] flex flex-col touch-pan-y"
+      className="card-theme-dark fixed inset-0 bg-[#12141A] text-fg-primary z-[100] flex flex-col touch-pan-y"
       style={{ paddingTop: 'env(safe-area-inset-top)' }}
     >
-      {/* Single Vintage Pendant Lamp + Volumetric Daylight-Ivory Rays & Dust Motes */}
-      <VolumetricSpotlight
-        isOn={isLampOn}
-        lampStyle={lampStyle}
-        accentGlow={activePalette.stageGlow}
-        trackKey={currentIndex}
-        anchorRef={containerRef}
-        anchorSelector='[data-quote-card-body="active"]'
-        anchorGap={18}
-      />
-
       {/* Header */}
       <motion.div
         animate={{ y: showUI ? 0 : -100, opacity: showUI ? 1 : 0 }}
@@ -391,17 +347,6 @@ function FullscreenQuoteContent() {
             ) : (
               <Copy className="w-4 h-4" />
             )}
-          </button>
-          <button
-            onClick={cycleLampStyle}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              setIsLampOn((v) => !v);
-            }}
-            className="w-10 h-10 rounded-full neumorphic-button flex items-center justify-center text-fg-primary cursor-pointer"
-            title="Switch Vintage Lamp"
-          >
-            <LampCeiling className="w-4 h-4" />
           </button>
           <button
             onClick={() => toggleAutoPlay(isTauriMobile ? undefined : containerRef)}
@@ -459,7 +404,6 @@ function FullscreenQuoteContent() {
               <QuoteCard
                 card={currentQuote}
                 isActive={true}
-                isLampOn={isLampOn}
                 isFullscreen={true}
                 onEdit={handleEditQuote}
                 onDelete={handleDeleteQuote}

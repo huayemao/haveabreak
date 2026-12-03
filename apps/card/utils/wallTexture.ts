@@ -1,14 +1,15 @@
 'use client';
 
 let cachedWallTextureUrl: string | null = null;
+let cachedFinePaperUrl: string | null = null;
 
 /**
- * Generates a seamless 256x256 retina (128x128 CSS px) matte mineral-plaster wall texture tile.
- * Uses deterministic PRNG + tileable multi-scale heightmap + top-down Lambertian micro-relief
- * so illuminated cards feel like real matte roller-painted gallery walls instead of smooth metal.
+ * Generates a crisp retina (256x256 @ 2x) fine archival cotton-paper tooth tile:
+ * tactile matte paper grain + ultra-subtle paper pulp micro-fibers, visible on both
+ * light and dark cardstock without coarse salt-and-pepper static.
  */
-export function getMatteWallTextureUrl(): string {
-  if (cachedWallTextureUrl) return cachedWallTextureUrl;
+export function getFinePaperTextureUrl(): string {
+  if (cachedFinePaperUrl) return cachedFinePaperUrl;
   if (typeof document === 'undefined') return '';
 
   const size = 256;
@@ -18,8 +19,7 @@ export function getMatteWallTextureUrl(): string {
   const ctx = canvas.getContext('2d');
   if (!ctx) return '';
 
-  // Deterministic fast hash PRNG (Mulberry32)
-  let seed = 0x6d2b79f5;
+  let seed = 0x9e3779b9;
   const rand = () => {
     seed |= 0;
     seed = (seed + 0x6d2b79f5) | 0;
@@ -28,89 +28,53 @@ export function getMatteWallTextureUrl(): string {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 
-  const total = size * size;
-  const fine = new Float32Array(total);
-  const coarse = new Float32Array(total);
-
-  for (let i = 0; i < total; i += 1) {
-    // Box-Muller-like sum of uniforms for natural organic Gaussian mineral grain
-    fine[i] = (rand() + rand() + rand()) / 3 - 0.5;
-    coarse[i] = rand() - 0.5;
-  }
-
-  // Tileable 2-pass box blur on `coarse` to create soft matte paint-roller plaster stipple
-  const temp = new Float32Array(total);
-  const blurRadius = 2;
-  const span = blurRadius * 2 + 1;
-
-  for (let pass = 0; pass < 2; pass += 1) {
-    // Horizontal wrap blur
-    for (let y = 0; y < size; y += 1) {
-      const row = y * size;
-      for (let x = 0; x < size; x += 1) {
-        let sum = 0;
-        for (let dx = -blurRadius; dx <= blurRadius; dx += 1) {
-          sum += coarse[row + ((x + dx + size) % size)];
-        }
-        temp[row + x] = sum / span;
-      }
-    }
-    // Vertical wrap blur
-    for (let y = 0; y < size; y += 1) {
-      for (let x = 0; x < size; x += 1) {
-        let sum = 0;
-        for (let dy = -blurRadius; dy <= blurRadius; dy += 1) {
-          sum += temp[((y + dy + size) % size) * size + x];
-        }
-        coarse[y * size + x] = sum / span;
-      }
-    }
-  }
-
-  // Combine fine dry chalk pigment (60%) + soft plaster tooth (40%) into heightmap
-  const height = new Float32Array(total);
-  for (let i = 0; i < total; i += 1) {
-    height[i] = fine[i] * 0.58 + coarse[i] * 1.65;
-  }
-
-  // Compute top-down raking-light micro-relief (overhead spotlight catches upper grain edges)
   const imgData = ctx.createImageData(size, size);
   const pixels = imgData.data;
+  const total = size * size;
 
-  for (let y = 0; y < size; y += 1) {
-    const yAbove = ((y - 1 + size) % size) * size;
-    const yBelow = ((y + 1) % size) * size;
-    const row = y * size;
-
-    for (let x = 0; x < size; x += 1) {
-      const xLeft = (x - 1 + size) % size;
-      const xRight = (x + 1) % size;
-
-      // Overhead light normal derivative (primarily -dY from ceiling lamp + slight dX)
-      const slopeY = height[row + x] - height[yAbove + x];
-      const slopeY2 = height[yBelow + x] - height[row + x];
-      const microSlope = (slopeY - slopeY2) * 0.52 + (height[row + x] - height[row + xLeft]) * 0.12 + (height[row + xRight] - height[row + x]) * -0.12;
-      const diffuseScatter = fine[row + x] * 0.28;
-      const val = microSlope + diffuseScatter;
-
-      const idx = (row + x) * 4;
-      if (val >= 0) {
-        // Warm-chalk mineral micro-highlight (brightens slightly rather than darkening)
-        pixels[idx] = 255;
-        pixels[idx + 1] = 254;
-        pixels[idx + 2] = 250;
-        pixels[idx + 3] = Math.min(24, Math.round(val * 64));
-      } else {
-        // Gentle matte pore micro-shadow (kept light so it never muddies the wall color)
-        pixels[idx] = 18;
-        pixels[idx + 1] = 20;
-        pixels[idx + 2] = 24;
-        pixels[idx + 3] = Math.min(18, Math.round(-val * 46));
-      }
+  for (let i = 0; i < total; i += 1) {
+    // 3-sample smooth bell curve for refined cotton paper tooth (distinct yet silky at 2x DPI)
+    const v = (rand() + rand() + rand()) / 3 - 0.5;
+    const idx = i * 4;
+    if (v >= 0) {
+      pixels[idx] = 255;
+      pixels[idx + 1] = 252;
+      pixels[idx + 2] = 246;
+      pixels[idx + 3] = Math.min(26, Math.round(v * 76));
+    } else {
+      pixels[idx] = 14;
+      pixels[idx + 1] = 12;
+      pixels[idx + 2] = 10;
+      pixels[idx + 3] = Math.min(24, Math.round(-v * 70));
     }
   }
 
   ctx.putImageData(imgData, 0, 0);
-  cachedWallTextureUrl = canvas.toDataURL('image/png');
+
+  // Add subtle organic cotton paper micro-fibers for authentic archival tactile feel
+  ctx.lineCap = 'round';
+  for (let f = 0; f < 110; f += 1) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const len = 3 + rand() * 8;
+    const angle = rand() * Math.PI * 2;
+    const isLight = rand() > 0.48;
+    ctx.strokeStyle = isLight
+      ? `rgba(255, 252, 246, ${(0.04 + rand() * 0.045).toFixed(3)})`
+      : `rgba(14, 12, 10, ${(0.035 + rand() * 0.04).toFixed(3)})`;
+    ctx.lineWidth = 0.6 + rand() * 0.55;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(angle) * len, y + Math.sin(angle) * len);
+    ctx.stroke();
+  }
+
+  cachedFinePaperUrl = canvas.toDataURL('image/png');
+  return cachedFinePaperUrl;
+}
+
+export function getMatteWallTextureUrl(): string {
+  if (cachedWallTextureUrl) return cachedWallTextureUrl;
+  cachedWallTextureUrl = getFinePaperTextureUrl();
   return cachedWallTextureUrl;
 }
