@@ -18,10 +18,15 @@ import "swiper/css";
 import "swiper/css/effect-creative";
 
 const MOBILE_BREAKPOINT = 768;
-const MIN_LOOP_SLIDES = 8;
+const DESKTOP_BREAKPOINT = 1100;
+const ULTRAWIDE_BREAKPOINT = 1540;
+const MIN_LOOP_SLIDES_STACK = 8;
+const MIN_LOOP_SLIDES_FAN = 10;
 const SWIPER_MODULES = [EffectCreative, Keyboard, Mousewheel];
 const KEYBOARD_CONFIG = { enabled: true };
 const MOUSEWHEEL_CONFIG = { forceToAxis: true };
+
+type ViewportTier = "mobile" | "medium" | "wide" | "ultrawide";
 
 export interface StackCardHandle {
   next: () => void;
@@ -40,6 +45,8 @@ export interface StackCardProps<T> {
   renderItem: (item: T, state: StackCardRenderState) => React.ReactNode;
   resetKey?: string | number;
   loop?: boolean;
+  /** "stack" (default): compact upright 3-card stack; "fan": 3D perspective rotated fan array on wide screens */
+  variant?: "stack" | "fan";
   sideScale?: number;
   sideOffsetPct?: { mobile: number; desktop: number };
   className?: string;
@@ -120,6 +127,152 @@ function applyDepthStackTransforms(
   }
 }
 
+interface FanKeyframe {
+  xPct: number;
+  zPx: number;
+  rotY: number;
+  scale: number;
+  dim: number;
+  opacity: number;
+}
+
+const FAN_KEYFRAMES_5: [FanKeyframe, FanKeyframe, FanKeyframe, FanKeyframe] = [
+  { xPct: 0, zPx: 0, rotY: 0, scale: 1, dim: 0, opacity: 1 },
+  { xPct: 105, zPx: -85, rotY: 18, scale: 0.88, dim: 0.22, opacity: 1 },
+  { xPct: 190, zPx: -185, rotY: 26, scale: 0.78, dim: 0.44, opacity: 1 },
+  { xPct: 246, zPx: -275, rotY: 32, scale: 0.7, dim: 0.65, opacity: 0 },
+];
+
+const FAN_KEYFRAMES_3: Record<
+  ViewportTier,
+  [FanKeyframe, FanKeyframe, FanKeyframe]
+> = {
+  ultrawide: [
+    { xPct: 0, zPx: 0, rotY: 0, scale: 1, dim: 0, opacity: 1 },
+    { xPct: 108, zPx: -85, rotY: 18, scale: 0.89, dim: 0.22, opacity: 1 },
+    { xPct: 176, zPx: -185, rotY: 26, scale: 0.78, dim: 0.58, opacity: 0 },
+  ],
+  wide: [
+    { xPct: 0, zPx: 0, rotY: 0, scale: 1, dim: 0, opacity: 1 },
+    { xPct: 105, zPx: -85, rotY: 18, scale: 0.88, dim: 0.22, opacity: 1 },
+    { xPct: 168, zPx: -185, rotY: 26, scale: 0.78, dim: 0.58, opacity: 0 },
+  ],
+  medium: [
+    { xPct: 0, zPx: 0, rotY: 0, scale: 1, dim: 0, opacity: 1 },
+    { xPct: 96, zPx: -80, rotY: 17, scale: 0.86, dim: 0.24, opacity: 1 },
+    { xPct: 150, zPx: -170, rotY: 25, scale: 0.76, dim: 0.58, opacity: 0 },
+  ],
+  mobile: [
+    { xPct: 0, zPx: 0, rotY: 0, scale: 1, dim: 0, opacity: 1 },
+    { xPct: 18, zPx: -40, rotY: 8, scale: 0.86, dim: 0.26, opacity: 1 },
+    { xPct: 24, zPx: -85, rotY: 12, scale: 0.76, dim: 0.58, opacity: 0 },
+  ],
+};
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+/**
+ * Symmetric upright 3D curved gallery stage (CoverFlow / VisionOS style):
+ * - Translates each slide to the shared center (`baseX`) BEFORE applying `perspective(1300px)`
+ *   so left and right wings share the exact same central vanishing point (100% mirror-symmetric).
+ * - Keeps visible cards 100% opaque (zero X-ray bleed-through) and uses a dark scrim overlay
+ *   for smooth atmospheric depth recession.
+ */
+function applyFanArrayTransforms(
+  swiper: SwiperType,
+  tier: ViewportTier,
+  showOuterWings: boolean,
+) {
+  const slides = swiper.slides;
+  if (!slides) return;
+
+  const useFive = showOuterWings && tier !== "mobile";
+  const cutoff = useFive ? 2.95 : 1.95;
+  const baseZ = slides.length * 100 + 300;
+
+  for (let i = 0; i < slides.length; i += 1) {
+    const slideEl = slides[i] as HTMLElement & {
+      progress?: number;
+      swiperSlideOffset?: number;
+    };
+    const p = slideEl.progress ?? 0;
+    const absP = Math.abs(p);
+    const offset = slideEl.swiperSlideOffset ?? 0;
+    const baseX = swiper.params.cssMode ? -offset - swiper.translate : -offset;
+    const dimEl = slideEl.querySelector<HTMLElement>("[data-stack-dim]");
+
+    slideEl.style.transformOrigin = "center center";
+
+    if (absP >= cutoff) {
+      slideEl.style.visibility = "hidden";
+      slideEl.style.opacity = "0";
+      slideEl.style.pointerEvents = "none";
+      slideEl.style.zIndex = "1";
+      continue;
+    }
+
+    slideEl.style.visibility = "visible";
+    slideEl.style.zIndex = String(baseZ - Math.round(absP * 100));
+
+    let k0: FanKeyframe;
+    let k1: FanKeyframe;
+    let t: number;
+
+    if (useFive) {
+      const frames = FAN_KEYFRAMES_5;
+      if (absP <= 1) {
+        k0 = frames[0];
+        k1 = frames[1];
+        t = absP;
+      } else if (absP <= 2) {
+        k0 = frames[1];
+        k1 = frames[2];
+        t = absP - 1;
+      } else {
+        k0 = frames[2];
+        k1 = frames[3];
+        t = Math.min(1, (absP - 2) / 0.95);
+      }
+    } else {
+      const frames = FAN_KEYFRAMES_3[tier];
+      if (absP <= 1) {
+        k0 = frames[0];
+        k1 = frames[1];
+        t = absP;
+      } else {
+        k0 = frames[1];
+        k1 = frames[2];
+        t = Math.min(1, (absP - 1) / 0.95);
+      }
+    }
+
+    // Convex 3D carousel depth: closer to center = closer to viewer (+Z), outer edges recede (-Z)
+    // Left slide (p > 0, dirX = -1) -> rotateY(-rotY): inner-right edge forward, outer-left edge back
+    // Right slide (p < 0, dirX = +1) -> rotateY(+rotY): inner-left edge forward, outer-right edge back
+    const dirX = p === 0 ? 0 : p > 0 ? -1 : 1;
+    const glideArc =
+      tier === "mobile" && absP <= 1 ? Math.sin(absP * Math.PI) * 5 : 0;
+
+    const xPct = dirX * (lerp(k0.xPct, k1.xPct, t) + glideArc);
+    const zPx = lerp(k0.zPx, k1.zPx, t);
+    const rotY = dirX * lerp(k0.rotY, k1.rotY, t);
+    const scale = lerp(k0.scale, k1.scale, t);
+    const dim = Math.max(0, lerp(k0.dim, k1.dim, t));
+    const opacity = Math.max(0, lerp(k0.opacity, k1.opacity, t));
+
+    if (dimEl) {
+      dimEl.style.opacity = dim.toFixed(3);
+    }
+
+    slideEl.style.pointerEvents =
+      absP <= (useFive ? 2.15 : 1.15) ? "auto" : "none";
+    slideEl.style.opacity = opacity.toFixed(3);
+    slideEl.style.transform = `translateX(${baseX}px) perspective(1300px) translate3d(${xPct.toFixed(2)}%, 0px, ${zPx.toFixed(1)}px) rotateY(${rotY.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+  }
+}
+
 interface DisplayEntry<T> {
   item: T;
   originalIndex: number;
@@ -133,6 +286,7 @@ function StackCardInner<T>(
     renderItem,
     resetKey,
     loop = true,
+    variant = "stack",
     sideScale = 0.84,
     sideOffsetPct = { mobile: 18, desktop: 19.5 },
     className = "",
@@ -150,34 +304,50 @@ function StackCardInner<T>(
 ) {
   const swiperRef = useRef<SwiperType | null>(null);
 
-  const [isMobile, setIsMobile] = useState<boolean>(() =>
-    typeof window !== "undefined"
-      ? window.innerWidth < MOBILE_BREAKPOINT
-      : false,
-  );
+  const [viewportTier, setViewportTier] = useState<ViewportTier>(() => {
+    if (typeof window === "undefined") return "wide";
+    const w = window.innerWidth;
+    if (w < MOBILE_BREAKPOINT) return "mobile";
+    if (w < DESKTOP_BREAKPOINT) return "medium";
+    if (w < ULTRAWIDE_BREAKPOINT) return "wide";
+    return "ultrawide";
+  });
 
   useEffect(() => {
-    const checkMobile = () => {
-      const mobile = window.innerWidth < MOBILE_BREAKPOINT;
-      setIsMobile((prev) => (prev !== mobile ? mobile : prev));
+    const checkTier = () => {
+      const w = window.innerWidth;
+      const next: ViewportTier =
+        w < MOBILE_BREAKPOINT
+          ? "mobile"
+          : w < DESKTOP_BREAKPOINT
+            ? "medium"
+            : w < ULTRAWIDE_BREAKPOINT
+              ? "wide"
+              : "ultrawide";
+      setViewportTier((prev) => (prev !== next ? next : prev));
     };
-    checkMobile();
-    window.addEventListener("resize", checkMobile, { passive: true });
-    return () => window.removeEventListener("resize", checkMobile);
+    checkTier();
+    window.addEventListener("resize", checkTier, { passive: true });
+    return () => window.removeEventListener("resize", checkTier);
   }, []);
+
+  const isMobile = viewportTier === "mobile";
+  const isFan = variant === "fan";
+  const showOuterWings = isFan && viewportTier === "ultrawide" && items.length >= 5;
+  const minLoopSlides = showOuterWings ? MIN_LOOP_SLIDES_FAN : MIN_LOOP_SLIDES_STACK;
 
   const shouldLoop = loop && items.length >= 2;
   const activeShiftPct = isMobile
     ? sideOffsetPct.mobile
     : sideOffsetPct.desktop;
 
-  // Repeat small decks (2..7 items) into a virtual ring >= 8 slides so Swiper loop
-  // always has enough slides on both left and right stacks without gaps.
+  // Repeat small decks into a virtual ring so Swiper loop always has enough slides
+  // on both left and right wings without gaps.
   const displayItems = useMemo<DisplayEntry<T>[]>(() => {
     if (items.length === 0) return [];
     const repeatCount =
-      shouldLoop && items.length < MIN_LOOP_SLIDES
-        ? Math.ceil(MIN_LOOP_SLIDES / items.length)
+      shouldLoop && items.length < minLoopSlides
+        ? Math.ceil(minLoopSlides / items.length)
         : 1;
 
     const result: DisplayEntry<T>[] = [];
@@ -192,12 +362,12 @@ function StackCardInner<T>(
       }
     }
     return result;
-  }, [items, getItemKey, shouldLoop]);
+  }, [items, getItemKey, shouldLoop, minLoopSlides]);
 
   const deckSignature = useMemo(() => {
     const keys = items.map((item, idx) => getItemKey(item, idx)).join("|");
-    return `${isMobile ? "m" : "d"}:${shouldLoop ? "L" : "S"}:${resetKey ?? ""}:${keys}`;
-  }, [items, getItemKey, isMobile, shouldLoop, resetKey]);
+    return `${variant}:${viewportTier}:${shouldLoop ? "L" : "S"}:${resetKey ?? ""}:${keys}`;
+  }, [items, getItemKey, variant, viewportTier, shouldLoop, resetKey]);
 
   const [indexState, setIndexState] = useState<{
     sig: string;
@@ -218,7 +388,7 @@ function StackCardInner<T>(
 
   const creativeEffectConfig = useMemo(
     () => ({
-      limitProgress: 2,
+      limitProgress: showOuterWings ? 3 : 2,
       perspective: false,
       prev: {
         translate: [`-${activeShiftPct}%`, 0, 0] as [string, number, number],
@@ -233,7 +403,7 @@ function StackCardInner<T>(
         opacity: 0.9,
       },
     }),
-    [activeShiftPct, sideScale],
+    [activeShiftPct, sideScale, showOuterWings],
   );
 
   const goNext = useCallback(() => {
@@ -271,9 +441,13 @@ function StackCardInner<T>(
 
   const syncTransforms = useCallback(
     (swiper: SwiperType) => {
-      applyDepthStackTransforms(swiper, sideScale, activeShiftPct);
+      if (isFan) {
+        applyFanArrayTransforms(swiper, viewportTier, showOuterWings);
+      } else {
+        applyDepthStackTransforms(swiper, sideScale, activeShiftPct);
+      }
     },
-    [sideScale, activeShiftPct],
+    [isFan, viewportTier, showOuterWings, sideScale, activeShiftPct],
   );
 
   const handleSwiperInit = useCallback(
@@ -300,12 +474,16 @@ function StackCardInner<T>(
     if (!swiper || swiper.destroyed) return;
     const slideEl = e.currentTarget as HTMLElement & { progress?: number };
     const p = slideEl.progress ?? 0;
-    if (p > 0.45) {
+    if (Math.abs(p) > 0.45) {
       e.stopPropagation();
-      swiper.slidePrev();
-    } else if (p < -0.45) {
-      e.stopPropagation();
-      swiper.slideNext();
+      const steps = Math.round(p);
+      if (steps === 1) {
+        swiper.slidePrev();
+      } else if (steps === -1) {
+        swiper.slideNext();
+      } else if (steps !== 0) {
+        swiper.slideTo(swiper.activeIndex - steps);
+      }
     }
   }, []);
 
@@ -314,7 +492,7 @@ function StackCardInner<T>(
   }
 
   const totalDisplay = displayItems.length;
-  const mountRadius = 2;
+  const mountRadius = showOuterWings ? 3 : 2;
 
   return (
     <div className={`flex flex-col items-center gap-9 sm:gap-11 w-full ${className}`}>
@@ -325,7 +503,7 @@ function StackCardInner<T>(
           key={deckSignature}
           effect="creative"
           centeredSlides={true}
-          loopAdditionalSlides={3}
+          loopAdditionalSlides={showOuterWings ? 4 : 3}
           speed={380}
           grabCursor={items.length > 1}
           allowTouchMove={items.length > 1}
@@ -358,14 +536,21 @@ function StackCardInner<T>(
               >
                 {isNear ? (
                   <div
-                    className={`w-full h-full ${
-                      isFront ? "" : "pointer-events-none"
-                    }`}
+                    className={`relative w-full h-full ${isFront ? "" : "pointer-events-none"
+                      }`}
                   >
                     {renderItem(entry.item, {
                       index: entry.originalIndex,
                       isFront,
                     })}
+                    {isFan && (
+                      <div
+                        data-stack-dim=""
+                        aria-hidden="true"
+                        style={{ opacity: isFront ? 0 : 0.28 }}
+                        className="pointer-events-none absolute inset-0 z-30 rounded-[inherit] bg-[#0B0D12]"
+                      />
+                    )}
                   </div>
                 ) : null}
               </SwiperSlide>

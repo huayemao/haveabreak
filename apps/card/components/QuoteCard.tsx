@@ -15,6 +15,7 @@ import {
 } from '@haveabreak/ui/components/ui/context-menu';
 import { Edit3, Trash2, Quote, Copy, Download } from 'lucide-react';
 import { formatQuoteForCopy, useCopyQuote } from '@haveabreak/card/utils/copyQuote';
+import { getQuoteWindowMetrics } from '@haveabreak/card/utils/quoteTypography';
 import BookCover from './BookCover';
 
 const useIsomorphicLayoutEffect =
@@ -63,49 +64,64 @@ export default function QuoteCard({
     [],
   );
 
+  const cardContainerRef = useRef<HTMLDivElement | null>(null);
   const textStageRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const paragraphRef = useRef<HTMLParagraphElement | null>(null);
+  const windowMetrics = useMemo(() => getQuoteWindowMetrics(content), [content]);
+
   const [fitState, setFitState] = useState<{
     fontPx: number;
     lineHeight: number;
     scrollable: boolean;
+    clampLines: number | null;
     compactCenter: boolean;
   }>({
     fontPx: 16,
     lineHeight: 1.76,
     scrollable: false,
+    clampLines: null,
     compactCenter: false,
   });
 
   // Bounded adaptive font fitting:
-  // - Scales font up gracefully for short quotes (up to a sensible cap) so the window never looks empty
+  // - Scales font up moderately for short quotes (with extra 4-side window padding) so it looks balanced
   // - Scales font down for longer quotes down to a readable floor, then preserves vertical scrolling
   useIsomorphicLayoutEffect(() => {
+    const cardEl = cardContainerRef.current;
     const stageEl = textStageRef.current;
     const pEl = paragraphRef.current;
     if (!stageEl || !pEl) return;
 
     const computeFit = () => {
+      const cardW = cardEl?.clientWidth || stageEl.clientWidth / 0.82;
       const stageW = stageEl.clientWidth;
       const stageH = stageEl.clientHeight;
-      if (stageW <= 8 || stageH <= 8) return;
+      if (cardW <= 8 || stageW <= 8 || stageH <= 8) return;
 
-      // Bounded min & max font sizes proportional to the quote window width
-      const minFont = Math.max(7.5, Math.min(16, stageW * 0.046));
-      const maxFont = Math.max(minFont + 2, Math.min(35, stageW * 0.098));
+      // Clear any previous static line clamp before measuring raw scrollHeight
+      pEl.style.display = 'block';
+      pEl.style.webkitLineClamp = 'unset';
+      pEl.style.overflow = 'visible';
+
+      const rawMin = cardW * windowMetrics.minFontCardRatio;
+      const rawMax = cardW * windowMetrics.maxFontCardRatio;
+      const minFont = interactive ? Math.max(12.2, rawMin) : rawMin;
+      const maxFont = Math.max(
+        minFont + 1,
+        interactive ? Math.min(24.5, rawMax) : rawMax,
+      );
 
       const applyCandidate = (fontPx: number) => {
         const ratio =
           maxFont > minFont ? (fontPx - minFont) / (maxFont - minFont) : 0;
-        const lh = 1.82 - ratio * 0.20; // 1.82 at dense small size -> 1.62 at large display size
+        const lh = 1.82 - ratio * 0.16; // 1.82 at dense small size -> 1.66 at calm display size
         pEl.style.fontSize = `${fontPx.toFixed(2)}px`;
         pEl.style.lineHeight = lh.toFixed(3);
         pEl.style.textIndent = `${(fontPx * 1.48).toFixed(2)}px`;
         return lh;
       };
 
-      // Fast check at maxFont first (very short quotes finish immediately)
       let bestFont = minFont;
       let bestLh = applyCandidate(maxFont);
       if (pEl.scrollHeight <= stageH + 1) {
@@ -127,14 +143,27 @@ export default function QuoteCard({
       }
 
       const finalScrollH = pEl.scrollHeight;
-      const scrollable = interactive && finalScrollH - stageH > 2;
-      const compactCenter = !scrollable && finalScrollH <= stageH * 0.56;
+      const overflows = finalScrollH - stageH > 2;
+      const scrollable = interactive && overflows;
+      const clampLines =
+        !interactive && overflows
+          ? Math.max(2, Math.floor((stageH + 2) / (bestFont * bestLh)))
+          : null;
+      const compactCenter = !overflows && finalScrollH <= stageH * 0.58;
+
+      if (clampLines !== null) {
+        pEl.style.display = '-webkit-box';
+        pEl.style.webkitBoxOrient = 'vertical';
+        pEl.style.webkitLineClamp = String(clampLines);
+        pEl.style.overflow = 'hidden';
+      }
 
       setFitState((prev) => {
         if (
-          Math.abs(prev.fontPx - bestFont) < 0.15 &&
+          Math.abs(prev.fontPx - bestFont) < 0.12 &&
           Math.abs(prev.lineHeight - bestLh) < 0.01 &&
           prev.scrollable === scrollable &&
+          prev.clampLines === clampLines &&
           prev.compactCenter === compactCenter
         ) {
           return prev;
@@ -143,6 +172,7 @@ export default function QuoteCard({
           fontPx: bestFont,
           lineHeight: bestLh,
           scrollable,
+          clampLines,
           compactCenter,
         };
       });
@@ -151,8 +181,9 @@ export default function QuoteCard({
     computeFit();
     const ro = new ResizeObserver(computeFit);
     ro.observe(stageEl);
+    if (cardEl) ro.observe(cardEl);
     return () => ro.disconnect();
-  }, [content, chapter, page, interactive, isFullscreen]);
+  }, [content, chapter, page, interactive, isFullscreen, windowMetrics]);
 
   const handleEdit = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -189,10 +220,11 @@ export default function QuoteCard({
 
   const cardBody = (
     <div
+      ref={cardContainerRef}
       style={{ containerType: 'inline-size' }}
       className={`${fillContainer
         ? 'w-full h-full aspect-[3/4]'
-        : `w-[min(84vw,356px,51dvh)] sm:w-[min(64vw,390px,52.5dvh)] md:w-[min(52vw,416px,54dvh)] aspect-[3/4] mx-auto ${interactive && onClick ? 'hover:scale-[1.01]' : ''}`
+        : `w-[min(80vw,340px,51dvh)] sm:w-[min(64vw,384px,52.5dvh)] md:w-[min(52vw,410px,54dvh)] aspect-[3/4] mx-auto ${interactive && onClick ? 'hover:scale-[1.01]' : ''}`
         } select-none transition-transform duration-300 ${interactive && onClick ? 'cursor-pointer' : ''
         }`}
     >
@@ -234,8 +266,12 @@ export default function QuoteCard({
             boxShadow: palette.isLightStock
               ? 'inset 0 1px 3px rgba(0,0,0,0.12), 0 1px 0 rgba(255,255,255,0.6)'
               : 'inset 0 1px 3px rgba(0,0,0,0.28), 0 1px 0 rgba(255,255,255,0.08)',
+            paddingLeft: `${windowMetrics.winPadXCqw.toFixed(2)}cqw`,
+            paddingRight: `${windowMetrics.winPadXCqw.toFixed(2)}cqw`,
+            paddingTop: `${windowMetrics.winPadYCqw.toFixed(2)}cqw`,
+            paddingBottom: `${windowMetrics.winPadYCqw.toFixed(2)}cqw`,
           }}
-          className="relative z-10 w-full flex-1 min-h-0 rounded-[4.2cqw] overflow-hidden flex flex-col px-[5.4cqw] py-[4.6cqw]"
+          className="relative z-10 w-full flex-1 min-h-0 rounded-[4.2cqw] overflow-hidden flex flex-col"
         >
           {/* Soft angled studio daylight sheen (clean & delicate, zero cover texture bleed) */}
           <div
@@ -283,8 +319,8 @@ export default function QuoteCard({
                   aria-hidden="true"
                   style={{
                     top: `${Math.max(1, fitState.fontPx * 0.16).toFixed(1)}px`,
-                    width: `${(iconPx * 1.15).toFixed(1)}px`,
-                    height: `${(iconPx * 1.15).toFixed(1)}px`,
+                    width: `${(iconPx * 1.2).toFixed(1)}px`,
+                    height: `${(iconPx * 1.2).toFixed(1)}px`,
                   }}
                   className="pointer-events-none absolute left-0 flex items-start justify-start"
                 >
@@ -306,6 +342,14 @@ export default function QuoteCard({
                     fontSize: `${fitState.fontPx.toFixed(2)}px`,
                     lineHeight: fitState.lineHeight,
                     textIndent: `${(fitState.fontPx * 1.48).toFixed(2)}px`,
+                    ...(fitState.clampLines !== null
+                      ? {
+                          display: '-webkit-box',
+                          WebkitBoxOrient: 'vertical',
+                          WebkitLineClamp: fitState.clampLines,
+                          overflow: 'hidden',
+                        }
+                      : {}),
                   }}
                   className="tracking-[0.022em] font-body break-words whitespace-pre-wrap"
                 >
@@ -413,43 +457,43 @@ export default function QuoteCard({
       <ContextMenuTrigger className={fillContainer ? 'block w-full h-full' : undefined}>
         {cardBody}
       </ContextMenuTrigger>
-      <ContextMenuContent className="w-48">
-        <ContextMenuItem
-          onClick={(e) => {
-            e.stopPropagation();
-            void copyQuote(card.id, formatQuoteForCopy(content, book, locale));
-          }}
-          className="gap-2"
-        >
-          <Copy className="w-4 h-4" />
-          {t('card.copyQuote')}
-        </ContextMenuItem>
-        {onExport && (
+        <ContextMenuContent className="w-48 z-[115]">
           <ContextMenuItem
             onClick={(e) => {
               e.stopPropagation();
-              onExport(card);
+              void copyQuote(card.id, formatQuoteForCopy(content, book, locale));
             }}
             className="gap-2"
           >
-            <Download className="w-4 h-4" />
-            {t('card.exportCard')}
+            <Copy className="w-4 h-4" />
+            {t('card.copyQuote')}
           </ContextMenuItem>
-        )}
-        {onEdit && (
-          <ContextMenuItem onClick={handleEdit} className="gap-2">
-            <Edit3 className="w-4 h-4" />
-            {t('common.edit')}
-          </ContextMenuItem>
-        )}
-        {onDelete && <ContextMenuSeparator />}
-        {onDelete && (
-          <ContextMenuItem onClick={handleDelete} className="gap-2 text-red-500 focus:text-red-500">
-            <Trash2 className="w-4 h-4" />
-            {t('common.delete')}
-          </ContextMenuItem>
-        )}
-      </ContextMenuContent>
+          {onExport && (
+            <ContextMenuItem
+              onClick={(e) => {
+                e.stopPropagation();
+                onExport(card);
+              }}
+              className="gap-2"
+            >
+              <Download className="w-4 h-4" />
+              {t('card.exportCard')}
+            </ContextMenuItem>
+          )}
+          {onEdit && (
+            <ContextMenuItem onClick={handleEdit} className="gap-2">
+              <Edit3 className="w-4 h-4" />
+              {t('common.edit')}
+            </ContextMenuItem>
+          )}
+          {onDelete && <ContextMenuSeparator />}
+          {onDelete && (
+            <ContextMenuItem onClick={handleDelete} className="gap-2 text-red-500 focus:text-red-500">
+              <Trash2 className="w-4 h-4" />
+              {t('common.delete')}
+            </ContextMenuItem>
+          )}
+        </ContextMenuContent>
     </ContextMenu>
   );
 }

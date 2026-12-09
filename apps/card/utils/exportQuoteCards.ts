@@ -8,6 +8,7 @@ import {
 } from './coverPalette';
 import { processBookCover } from './cleanCover';
 import { getFinePaperTextureUrl } from './wallTexture';
+import { getQuoteWindowMetrics } from './quoteTypography';
 import { writeFile, writeTextFile } from '@tauri-apps/plugin-fs';
 import { save } from '@tauri-apps/plugin-dialog';
 import { isTauriBuild } from '@/lib/utils';
@@ -400,8 +401,9 @@ function computeCardLayout(
   const winH = cardH - 2 * pad - bottomH;
   const winR = 4.2 * u;
 
-  const winPadX = 5.4 * u;
-  const winPadY = 4.6 * u;
+  const winMetrics = getQuoteWindowMetrics(card.content);
+  const winPadX = winMetrics.winPadXCqw * u;
+  const winPadY = winMetrics.winPadYCqw * u;
 
   const pageLabel = card.page
     ? `${labels.pagePrefix}${card.page}${labels.pageSuffix}`
@@ -418,12 +420,12 @@ function computeCardLayout(
   const stageH = winH - 2 * winPadY - locReserveH;
 
   // Bounded adaptive quote font fitting (identical proportions to QuoteCard.tsx)
-  const minFont = stageW * 0.046;
-  const maxFont = stageW * 0.098;
+  const minFont = cardW * winMetrics.minFontCardRatio;
+  const maxFont = cardW * winMetrics.maxFontCardRatio;
 
   const evaluateCandidate = (fontPx: number) => {
     const ratio = maxFont > minFont ? (fontPx - minFont) / (maxFont - minFont) : 0;
-    const lh = 1.82 - ratio * 0.20;
+    const lh = 1.82 - ratio * 0.16;
     const indent = fontPx * 1.48;
     measureCtx.font = `400 ${fontPx.toFixed(2)}px ${BODY_FONT_STACK}`;
     const lines = wrapQuoteLines(measureCtx, card.content, stageW, indent);

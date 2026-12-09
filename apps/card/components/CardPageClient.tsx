@@ -233,11 +233,12 @@ export default function CardPageClient() {
         {({ isRefreshing, triggerRefresh }) => (
           <StackCard
             ref={stackRef}
+            variant="fan"
             items={deckQuotes}
             getItemKey={getQuoteKey}
             resetKey={`deck-${refreshSeed}`}
             onActiveIndexChange={setActiveIndex}
-            swiperClassName="w-[min(78vw,336px,43.5dvh)] sm:w-[min(54vw,366px,45dvh)] md:w-[min(42vw,390px,47dvh)] aspect-[3/4]"
+            swiperClassName="w-[min(70vw,320px,43dvh)] sm:w-[min(44vw,336px,45dvh)] md:w-[min(34vw,372px,47dvh)] aspect-[3/4]"
             slideClassName="rounded-[20px] sm:rounded-[24px] overflow-hidden shadow-[0_26px_54px_-12px_rgba(0,0,0,0.72),0_8px_20px_rgba(0,0,0,0.38)] bg-transparent"
             controlsClassName={cn(
               'transition-all duration-300',
@@ -307,9 +308,8 @@ export default function CardPageClient() {
                   className="group w-8 h-8 rounded-full bg-bg-base text-fg-muted hover:text-fg-primary shadow-extruded-sm active:shadow-inset flex items-center justify-center transition-all active:scale-95 disabled:opacity-35 cursor-pointer"
                 >
                   <RefreshCw
-                    className={`w-3.5 h-3.5 transition-transform duration-500 ${
-                      isRefreshing ? 'animate-spin text-accent' : 'group-hover:rotate-180'
-                    }`}
+                    className={`w-3.5 h-3.5 transition-transform duration-500 ${isRefreshing ? 'animate-spin text-accent' : 'group-hover:rotate-180'
+                      }`}
                   />
                 </button>
               </div>

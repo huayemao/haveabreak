@@ -181,8 +181,17 @@ export default function ExportCardsModal({
   const availH = Math.max(140, stageSize.h - 24);
   const previewW = Math.floor(Math.min(availW, availH * sheetAspect));
   const previewH = Math.floor(previewW / sheetAspect);
-  const cardUnitPx = previewW / sheetUnitsW;
-  const previewGapPx = Math.round(cardUnitPx * gapRatio);
+
+  // Render the preview sheet at canonical 360x480 card units and zoom via CSS transform
+  // so browser minimum font-size limits (e.g. 12px in zh-CN Chromium) never distort adaptive typography!
+  const CANONICAL_CARD_W = 360;
+  const CANONICAL_CARD_H = 480;
+  const canonicalGapPx = Math.round(CANONICAL_CARD_W * gapRatio);
+  const canonicalSheetW =
+    effectiveCols * CANONICAL_CARD_W + (effectiveCols + 1) * canonicalGapPx;
+  const canonicalSheetH =
+    effectiveRows * CANONICAL_CARD_H + (effectiveRows + 1) * canonicalGapPx;
+  const previewScale = canonicalSheetW > 0 ? previewW / canonicalSheetW : 1;
 
   const handleApplyPreset = (preset: LayoutPreset) => {
     const anchor = initialCard ?? selectedCards[0] ?? cardPool[0] ?? null;
@@ -298,7 +307,7 @@ export default function ExportCardsModal({
           transition={{ duration: 0.18 }}
           data-no-pull
           onClick={(e) => e.stopPropagation()}
-          className="card-theme-dark fixed inset-0 z-[95] flex items-center justify-center p-3 sm:p-5"
+          className="card-theme-dark fixed inset-0 z-[130] flex items-center justify-center p-3 sm:p-5"
         >
           {/* Backdrop */}
           <div
@@ -346,33 +355,50 @@ export default function ExportCardsModal({
                   style={{
                     width: `${previewW}px`,
                     height: `${previewH}px`,
-                    padding: `${previewGapPx}px`,
-                    gap: `${previewGapPx}px`,
-                    gridTemplateColumns: `repeat(${effectiveCols}, minmax(0, 1fr))`,
-                    gridTemplateRows: `repeat(${effectiveRows}, minmax(0, 1fr))`,
-                    ...(backgroundMode === 'color'
-                      ? { backgroundColor }
-                      : {
-                          backgroundImage:
-                            'linear-gradient(45deg, #1B1E26 25%, transparent 25%), linear-gradient(-45deg, #1B1E26 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #1B1E26 75%), linear-gradient(-45deg, transparent 75%, #1B1E26 75%)',
-                          backgroundSize: '14px 14px',
-                          backgroundPosition: '0 0, 0 7px, 7px -7px, -7px 0',
-                          backgroundColor: '#12141A',
-                        }),
                   }}
-                  className="grid shadow-[0_20px_50px_rgba(0,0,0,0.65)] ring-1 ring-white/[0.08] transition-[background-color,padding,gap] duration-200 overflow-hidden"
+                  className="relative shrink-0 shadow-[0_20px_50px_rgba(0,0,0,0.65)] ring-1 ring-white/[0.08] overflow-hidden"
                 >
-                  {selectedCards.map((c) => (
-                    <div key={c.id} className="w-full h-full min-w-0 min-h-0">
-                      <QuoteCard
-                        card={c}
-                        isActive={false}
-                        interactive={false}
-                        fillContainer
-                        rounded={rounded}
-                      />
-                    </div>
-                  ))}
+                  <div
+                    style={{
+                      width: `${canonicalSheetW}px`,
+                      height: `${canonicalSheetH}px`,
+                      padding: `${canonicalGapPx}px`,
+                      gap: `${canonicalGapPx}px`,
+                      transform: `scale(${previewScale.toFixed(5)})`,
+                      transformOrigin: 'top left',
+                      gridTemplateColumns: `repeat(${effectiveCols}, ${CANONICAL_CARD_W}px)`,
+                      gridTemplateRows: `repeat(${effectiveRows}, ${CANONICAL_CARD_H}px)`,
+                      ...(backgroundMode === 'color'
+                        ? { backgroundColor }
+                        : {
+                            backgroundImage:
+                              'linear-gradient(45deg, #1B1E26 25%, transparent 25%), linear-gradient(-45deg, #1B1E26 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #1B1E26 75%), linear-gradient(-45deg, transparent 75%, #1B1E26 75%)',
+                            backgroundSize: `${Math.round(14 / Math.max(0.15, previewScale))}px ${Math.round(14 / Math.max(0.15, previewScale))}px`,
+                            backgroundPosition: `0 0, 0 ${Math.round(7 / Math.max(0.15, previewScale))}px, ${Math.round(7 / Math.max(0.15, previewScale))}px -${Math.round(7 / Math.max(0.15, previewScale))}px, -${Math.round(7 / Math.max(0.15, previewScale))}px 0`,
+                            backgroundColor: '#12141A',
+                          }),
+                    }}
+                    className="grid transition-[background-color] duration-200"
+                  >
+                    {selectedCards.map((c) => (
+                      <div
+                        key={c.id}
+                        style={{
+                          width: `${CANONICAL_CARD_W}px`,
+                          height: `${CANONICAL_CARD_H}px`,
+                        }}
+                        className="min-w-0 min-h-0"
+                      >
+                        <QuoteCard
+                          card={c}
+                          isActive={false}
+                          interactive={false}
+                          fillContainer
+                          rounded={rounded}
+                        />
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
