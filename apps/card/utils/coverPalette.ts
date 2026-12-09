@@ -858,6 +858,34 @@ export function getInitialVibrantPalette(
   return buildArchivalPalette(hashSeedToStock(seed));
 }
 
+export async function resolveVibrantPaletteAsync(
+  coverUrl: string | undefined,
+  seed: string,
+): Promise<VibrantPalette> {
+  loadStorageCache();
+  const cacheKey = coverUrl || seed;
+  const cached = memoryCache.get(cacheKey);
+  if (isCompletePalette(cached)) return cached;
+
+  if (coverUrl) {
+    try {
+      const img = await loadCoverImageForCanvas(coverUrl);
+      const profile = extractCoverColorProfile(img);
+      if (profile) {
+        const palette = buildDynamicPaletteFromCover(profile);
+        saveToCache(coverUrl, palette);
+        return palette;
+      }
+    } catch {
+      // Fall through to deterministic fallback
+    }
+  }
+
+  const fallback = buildArchivalPalette(hashSeedToStock(seed));
+  if (coverUrl) saveToCache(coverUrl, fallback);
+  return fallback;
+}
+
 export function useVibrantCoverPalette(
   coverUrl: string | undefined,
   seed: string,

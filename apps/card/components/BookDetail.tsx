@@ -1,11 +1,12 @@
 'use client';
 
 import { useCardStore } from '@haveabreak/card/store';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { useRouter } from 'i18n/routing';
-import { ArrowLeft, Plus, Quote, Trash2, Edit3, MoreHorizontal, Copy, Check } from 'lucide-react';
+import { ArrowLeft, Plus, Quote, Trash2, Edit3, MoreHorizontal, Copy, Check, Download } from 'lucide-react';
 import { formatQuoteForCopy, useCopyQuote } from '@haveabreak/card/utils/copyQuote';
+import ExportCardsModal from './ExportCardsModal';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,7 +21,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from '@haveabreak/ui/components/ui/context-menu';
-import { Quote as QuoteType } from '@haveabreak/card/types';
+import { Quote as QuoteType, QuoteWithBook } from '@haveabreak/card/types';
 import QuoteMetadata from './QuoteMetadata';
 import BookCover from './BookCover';
 
@@ -42,6 +43,7 @@ export default function BookDetail({ onAddQuote, onEditQuote, onDeleteQuote, onQ
     copied: t('common.copied'),
     copyFailed: t('common.copyFailed'),
   });
+  const [exportTargetCard, setExportTargetCard] = useState<QuoteWithBook | null>(null);
 
   const currentBookId = bookId || selectedBookId;
   const book = books.find((b) => b.id === currentBookId);
@@ -66,6 +68,11 @@ export default function BookDetail({ onAddQuote, onEditQuote, onDeleteQuote, onQ
   }, [allQuotes, currentBookId, settings.quoteSortOrder]);
 
   if (!book) return null;
+
+  const bookQuotesWithBook: QuoteWithBook[] = quotes.map((q) => ({
+    ...q,
+    book,
+  }));
 
   const handleDeleteBook = () => {
     if (confirm(t('card.confirmDeleteBook', { defaultValue: 'Are you sure you want to delete this book and all its quotes?' }))) {
@@ -118,6 +125,16 @@ export default function BookDetail({ onAddQuote, onEditQuote, onDeleteQuote, onQ
               <Plus className="w-5 h-5" />
               {t('card.addQuote', { defaultValue: 'Add Quote' })}
             </button>
+            {bookQuotesWithBook.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setExportTargetCard(bookQuotesWithBook[0])}
+                className="neumorphic-button px-4 py-2.5 rounded-2xl flex items-center gap-2 text-sm font-semibold text-fg-primary cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                {t('card.exportCard', { defaultValue: 'Export Card' })}
+              </button>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger>
                 <button className="w-10 h-10 rounded-xl neumorphic-button flex items-center justify-center hover:bg-bg-secondary transition-colors">
@@ -188,6 +205,13 @@ export default function BookDetail({ onAddQuote, onEditQuote, onDeleteQuote, onQ
                     <Copy className="w-4 h-4" />
                     {t('card.copyQuote')}
                   </ContextMenuItem>
+                  <ContextMenuItem
+                    onClick={() => setExportTargetCard({ ...quote, book })}
+                    className="gap-2"
+                  >
+                    <Download className="w-4 h-4" />
+                    {t('card.exportCard', { defaultValue: 'Export Card' })}
+                  </ContextMenuItem>
                   {onEditQuote && (
                     <ContextMenuItem onClick={() => onEditQuote(quote)} className="gap-2">
                       <Edit3 className="w-4 h-4" />
@@ -205,6 +229,13 @@ export default function BookDetail({ onAddQuote, onEditQuote, onDeleteQuote, onQ
           </div>
         )}
       </div>
+
+      <ExportCardsModal
+        isOpen={Boolean(exportTargetCard)}
+        onClose={() => setExportTargetCard(null)}
+        initialCard={exportTargetCard}
+        availableCards={bookQuotesWithBook}
+      />
     </div>
   );
 }

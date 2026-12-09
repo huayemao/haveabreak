@@ -14,11 +14,14 @@ import {
   ChevronRight,
   Copy,
   Check,
+  Download,
 } from 'lucide-react';
 import React, { useEffect, useState, useRef, useCallback, Suspense } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { QuoteWithBook } from '@haveabreak/card/types';
 import { formatQuoteForCopy, useCopyQuote } from '@haveabreak/card/utils/copyQuote';
 import QuoteCard from './QuoteCard';
+import ExportCardsModal from './ExportCardsModal';
 import { useSwipeNavigation } from '@haveabreak/utils/hooks/useSwipeNavigation';
 import { useAutoPlay } from '@haveabreak/utils/hooks/useAutoPlay';
 import { checkIsTauriMobile } from '@haveabreak/utils/lib/utils';
@@ -57,6 +60,7 @@ function FullscreenQuoteContent() {
     copied: t('common.copied'),
     copyFailed: t('common.copyFailed'),
   });
+  const [exportTargetCard, setExportTargetCard] = useState<QuoteWithBook | null>(null);
 
   const quotesWithBooks = selectQuotesWithBooks(
     { books, quotes } as Parameters<typeof selectQuotesWithBooks>[0],
@@ -349,6 +353,15 @@ function FullscreenQuoteContent() {
             )}
           </button>
           <button
+            type="button"
+            onClick={() => setExportTargetCard(currentQuote)}
+            aria-label={t('card.exportCard', { defaultValue: 'Export Card' })}
+            title={t('card.exportCard', { defaultValue: 'Export Card' })}
+            className="w-10 h-10 rounded-full neumorphic-button flex items-center justify-center text-fg-primary cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+          </button>
+          <button
             onClick={() => toggleAutoPlay(isTauriMobile ? undefined : containerRef)}
             className={`w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer ${isAutoPlaying
                 ? 'bg-accent text-white shadow-extruded-sm'
@@ -407,6 +420,7 @@ function FullscreenQuoteContent() {
                 isFullscreen={true}
                 onEdit={handleEditQuote}
                 onDelete={handleDeleteQuote}
+                onExport={setExportTargetCard}
               />
             </div>
           </motion.div>
@@ -507,6 +521,13 @@ function FullscreenQuoteContent() {
           )}
         </div>
       </motion.div>
+
+      <ExportCardsModal
+        isOpen={Boolean(exportTargetCard)}
+        onClose={() => setExportTargetCard(null)}
+        initialCard={exportTargetCard}
+        availableCards={bookQuotes}
+      />
     </motion.div>
   );
 }

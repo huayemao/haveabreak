@@ -16,8 +16,10 @@ import {
   RefreshCw,
   Copy,
   Check,
+  Download,
 } from 'lucide-react';
 import { formatQuoteForCopy, useCopyQuote } from '@haveabreak/card/utils/copyQuote';
+import ExportCardsModal from './ExportCardsModal';
 import { Link, useRouter } from '@/i18n/routing';
 import { checkIsTauriMobile, cn, isTauriBuild } from '@/lib/utils';
 import { useAutoPlay } from '@haveabreak/utils/hooks/useAutoPlay';
@@ -46,6 +48,7 @@ export default function CardPageClient() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isTauriMobile] = useState(() => checkIsTauriMobile());
   const [refreshSeed, setRefreshSeed] = useState(0);
+  const [exportTargetCard, setExportTargetCard] = useState<QuoteWithBook | null>(null);
   const uiTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const t = useTranslations();
   const { copiedId, copyQuote } = useCopyQuote({
@@ -234,8 +237,8 @@ export default function CardPageClient() {
             getItemKey={getQuoteKey}
             resetKey={`deck-${refreshSeed}`}
             onActiveIndexChange={setActiveIndex}
-            swiperClassName="w-[min(74vw,304px)] h-[min(58dvh,472px)] sm:w-[min(50vw,332px)] sm:h-[min(60dvh,520px)] md:w-[min(38vw,352px)] md:h-[min(62dvh,556px)]"
-            slideClassName="rounded-[22px] sm:rounded-[26px] overflow-hidden shadow-[0_26px_54px_-12px_rgba(0,0,0,0.72),0_8px_20px_rgba(0,0,0,0.38)] bg-transparent"
+            swiperClassName="w-[min(78vw,336px,43.5dvh)] sm:w-[min(54vw,366px,45dvh)] md:w-[min(42vw,390px,47dvh)] aspect-[3/4]"
+            slideClassName="rounded-[20px] sm:rounded-[24px] overflow-hidden shadow-[0_26px_54px_-12px_rgba(0,0,0,0.72),0_8px_20px_rgba(0,0,0,0.38)] bg-transparent"
             controlsClassName={cn(
               'transition-all duration-300',
               showUI ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6 pointer-events-none',
@@ -261,6 +264,19 @@ export default function CardPageClient() {
                   ) : (
                     <Copy className="w-3.5 h-3.5" />
                   )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (activeQuote) setExportTargetCard(activeQuote);
+                  }}
+                  disabled={!activeQuote}
+                  aria-label={t('card.exportCard', { defaultValue: 'Export Card' })}
+                  title={t('card.exportCard', { defaultValue: 'Export Card' })}
+                  className="w-8 h-8 rounded-full bg-bg-base text-fg-muted hover:text-fg-primary shadow-extruded-sm active:shadow-inset flex items-center justify-center transition-all active:scale-95 disabled:opacity-35 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
                 </button>
 
                 <button
@@ -305,12 +321,20 @@ export default function CardPageClient() {
                 fillContainer
                 onEdit={handleEditQuote}
                 onDelete={handleDeleteQuote}
+                onExport={setExportTargetCard}
                 onClick={() => handleQuoteClick(quote.id)}
               />
             )}
           />
         )}
       </PullToRefresh>
+
+      <ExportCardsModal
+        isOpen={Boolean(exportTargetCard)}
+        onClose={() => setExportTargetCard(null)}
+        initialCard={exportTargetCard}
+        availableCards={deckQuotes}
+      />
     </div>
   );
 }
