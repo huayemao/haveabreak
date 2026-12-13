@@ -12,14 +12,11 @@ import {
   Pause,
   ChevronLeft,
   ChevronRight,
-  Copy,
-  Check,
   Download,
 } from 'lucide-react';
 import React, { useEffect, useState, useRef, useCallback, Suspense } from 'react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { QuoteWithBook } from '@haveabreak/card/types';
-import { formatQuoteForCopy, useCopyQuote } from '@haveabreak/card/utils/copyQuote';
 import QuoteCard from './QuoteCard';
 import ExportCardsModal from './ExportCardsModal';
 import { useSwipeNavigation } from '@haveabreak/utils/hooks/useSwipeNavigation';
@@ -55,11 +52,6 @@ function FullscreenQuoteContent() {
   const { books, quotes, deleteQuote, settings } = useCardStore();
   const pathname = usePathname();
   const t = useTranslations();
-  const locale = useLocale();
-  const { copiedId, copyQuote } = useCopyQuote({
-    copied: t('common.copied'),
-    copyFailed: t('common.copyFailed'),
-  });
   const [exportTargetCard, setExportTargetCard] = useState<QuoteWithBook | null>(null);
 
   const quotesWithBooks = selectQuotesWithBooks(
@@ -335,24 +327,6 @@ return (
       </div>
 
       <div className="flex gap-2.5">
-        <button
-          type="button"
-          onClick={() =>
-            void copyQuote(
-              currentQuote.id,
-              formatQuoteForCopy(currentQuote.content, currentQuote.book, locale),
-            )
-          }
-          aria-label={t('card.copyQuote')}
-          title={t('card.copyQuote')}
-          className="w-10 h-10 rounded-full neumorphic-button flex items-center justify-center text-fg-primary cursor-pointer"
-        >
-          {copiedId === currentQuote.id ? (
-            <Check className="w-4 h-4 text-accent" />
-          ) : (
-            <Copy className="w-4 h-4" />
-          )}
-        </button>
         <button
           type="button"
           onClick={() => setExportTargetCard(currentQuote)}

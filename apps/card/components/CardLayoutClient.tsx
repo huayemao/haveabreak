@@ -2,11 +2,14 @@
 
 import { useTranslations } from 'next-intl';
 import { useCardStore } from '@haveabreak/card/store';
-import { useEffect, Suspense } from 'react';
+import { useEffect, useState, Suspense, useCallback } from 'react';
 import { Plus, Library, Sparkles, Settings } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import NeumorphicBottomNav from '@haveabreak/ui/components/NeumorphicBottomNav';
-import { usePathname } from '@/i18n/routing';
+import { usePathname, useRouter } from '@/i18n/routing';
+import AddActionModal from './AddActionModal';
+import CardSearchModal from './CardSearchModal';
+import { openCardSearch, subscribeCardSearch } from '@haveabreak/card/utils/searchBus';
 
 export default function CardLayoutClient({
   children,
@@ -17,8 +20,20 @@ export default function CardLayoutClient({
 }) {
   const t = useTranslations();
   const pathname = usePathname();
+  const router = useRouter();
   const { isLoading, loadData } = useCardStore();
   const isFeedRoot = pathname === '/card' || pathname === '/card/';
+
+  const [addChooserOpen, setAddChooserOpen] = useState(false);
+  const [searchState, setSearchState] = useState<{
+    open: boolean;
+    bookId: string | null;
+    initialQuery: string;
+  }>({
+    open: false,
+    bookId: null,
+    initialQuery: '',
+  });
 
   useEffect(() => {
     loadData();
@@ -32,6 +47,47 @@ export default function CardLayoutClient({
       root.removeAttribute('data-app-theme');
     };
   }, []);
+
+  // Subscribe to search bus & global Cmd/Ctrl+K shortcut
+  useEffect(() => {
+    const unsub = subscribeCardSearch((detail) => {
+      setSearchState({
+        open: true,
+        bookId: detail.bookId ?? null,
+        initialQuery: detail.initialQuery ?? '',
+      });
+    });
+
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        const normPath = pathname.replace(/\/$/, '');
+        const currentBookId =
+          normPath.endsWith('/card/library/detail') && typeof window !== 'undefined'
+            ? new URLSearchParams(window.location.search).get('bookId')
+            : null;
+        openCardSearch({ bookId: currentBookId });
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => {
+      unsub();
+      window.removeEventListener('keydown', handleGlobalKeyDown);
+    };
+  }, [pathname]);
+
+  const handleBottomAddClick = useCallback(() => {
+    const normPath = pathname.replace(/\/$/, '');
+    if (normPath.endsWith('/card/library/detail') && typeof window !== 'undefined') {
+      const currentBookId = new URLSearchParams(window.location.search).get('bookId');
+      if (currentBookId) {
+        router.push(`/card/add-quote?bookId=${encodeURIComponent(currentBookId)}`);
+        return;
+      }
+    }
+    setAddChooserOpen(true);
+  }, [pathname, router]);
 
   if (isLoading) {
     return (
@@ -66,8 +122,9 @@ export default function CardLayoutClient({
     {
       href: '/card/add-book',
       icon: <Plus className="w-6 h-6" />,
-      label: t('card.addBook'),
+      label: t('card.addActionTitle', { defaultValue: 'Add' }),
       variant: 'action' as const,
+      onClick: handleBottomAddClick,
     },
   ];
 
@@ -83,6 +140,18 @@ export default function CardLayoutClient({
       </main>
 
       <NeumorphicBottomNav items={navItems} />
+
+      <AddActionModal
+        isOpen={addChooserOpen}
+        onClose={() => setAddChooserOpen(false)}
+      />
+
+      <CardSearchModal
+        isOpen={searchState.open}
+        onClose={() => setSearchState((prev) => ({ ...prev, open: false }))}
+        initialBookId={searchState.bookId}
+        initialQuery={searchState.initialQuery}
+      />
     </div>
   );
 }

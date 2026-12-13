@@ -10,6 +10,7 @@ export interface NavItem {
   label: string;
   variant?: 'default' | 'action';
   activePath?: string;
+  onClick?: () => void;
 }
 
 interface NeumorphicBottomNavProps {
@@ -37,13 +38,25 @@ export default function NeumorphicBottomNav({ items }: NeumorphicBottomNavProps)
           {index > 0 && <div className="w-px h-5 bg-fg-muted/15 mx-1.5" />}
 
           {item.variant === 'action' ? (
-            <Link
-              href={item.href}
-              className="flex items-center justify-center w-11 h-11 rounded-full bg-bg-base text-accent shadow-extruded-sm hover:scale-105 active:shadow-inset active:scale-95 transition-all"
-              title={item.label}
-            >
-              {item.icon}
-            </Link>
+            item.onClick ? (
+              <button
+                type="button"
+                onClick={item.onClick}
+                aria-label={item.label}
+                title={item.label}
+                className="flex items-center justify-center w-11 h-11 rounded-full bg-bg-base text-accent shadow-extruded-sm hover:scale-105 active:shadow-inset active:scale-95 transition-all cursor-pointer"
+              >
+                {item.icon}
+              </button>
+            ) : (
+              <Link
+                href={item.href}
+                className="flex items-center justify-center w-11 h-11 rounded-full bg-bg-base text-accent shadow-extruded-sm hover:scale-105 active:shadow-inset active:scale-95 transition-all"
+                title={item.label}
+              >
+                {item.icon}
+              </Link>
+            )
           ) : (
             <Link
               href={item.href}

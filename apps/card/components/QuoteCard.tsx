@@ -457,11 +457,14 @@ export default function QuoteCard({
       <ContextMenuTrigger className={fillContainer ? 'block w-full h-full' : undefined}>
         {cardBody}
       </ContextMenuTrigger>
-        <ContextMenuContent className="w-48 z-[115]">
+        <ContextMenuContent style={{ zIndex: 118 }} className="w-48">
           <ContextMenuItem
             onClick={(e) => {
               e.stopPropagation();
-              void copyQuote(card.id, formatQuoteForCopy(content, book, locale));
+              void copyQuote(
+                card.id,
+                formatQuoteForCopy(content, book, locale, { chapter, page }),
+              );
             }}
             className="gap-2"
           >

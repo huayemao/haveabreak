@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @source "../../frame/**/*.{ts,tsx,js,jsx}";
+@source "../../card/components/**/*.{ts,tsx,js,jsx}";
 @source "../../card/**/*.{ts,tsx,js,jsx}";
 @source "../../maoji/**/*.{ts,tsx,js,jsx}";
 @source "../../../packages/ui/**/*.{ts,tsx,js,jsx}";

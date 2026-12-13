@@ -4,7 +4,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useCardStore } from '@haveabreak/card/store';
 import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/routing';
-import { Plus, Book as BookIcon, Edit3, Trash2 } from 'lucide-react';
+import { Plus, Book as BookIcon, Edit3, Trash2, Search } from 'lucide-react';
+import { openCardSearch } from '@haveabreak/card/utils/searchBus';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -199,13 +200,24 @@ export default function LibraryPage() {
               </div>
 
               {books.length > 0 && (
-                <Link
-                  href="/card/add-book"
-                  className="neumorphic-button shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-semibold text-fg-primary active:scale-[0.98] transition-all whitespace-nowrap"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>{t('card.addBook', { defaultValue: 'Add Book' })}</span>
-                </Link>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openCardSearch()}
+                    aria-label={t('card.searchTooltip', { defaultValue: 'Search (⌘K)' })}
+                    title={t('card.searchTooltip', { defaultValue: 'Search (⌘K)' })}
+                    className="neumorphic-button w-10 h-10 rounded-2xl flex items-center justify-center text-fg-muted hover:text-fg-primary active:scale-[0.98] transition-all cursor-pointer"
+                  >
+                    <Search className="w-4 h-4" />
+                  </button>
+                  <Link
+                    href="/card/add-book"
+                    className="neumorphic-button shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-semibold text-fg-primary active:scale-[0.98] transition-all whitespace-nowrap"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>{t('card.addBook', { defaultValue: 'Add Book' })}</span>
+                  </Link>
+                </div>
               )}
             </div>
 

@@ -307,14 +307,16 @@ export default function ExportCardsModal({
           transition={{ duration: 0.18 }}
           data-no-pull
           onClick={(e) => e.stopPropagation()}
-          className="card-theme-dark fixed inset-0 z-[130] flex items-center justify-center p-3 sm:p-5"
+          style={{ zIndex: 130 }}
+          className="card-theme-dark fixed inset-0 flex items-center justify-center p-3 sm:p-5"
         >
           {/* Backdrop */}
           <div
             onClick={() => {
               if (!exportingFormat) onClose();
             }}
-            className="absolute inset-0 bg-black/72 backdrop-blur-md"
+            style={{ backgroundColor: 'rgba(6, 8, 12, 0.75)' }}
+            className="absolute inset-0 backdrop-blur-md"
           />
 
           {/* Studio Dialog */}

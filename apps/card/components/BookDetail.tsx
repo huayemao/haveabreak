@@ -4,8 +4,9 @@ import { useCardStore } from '@haveabreak/card/store';
 import { useMemo, useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { useRouter } from 'i18n/routing';
-import { ArrowLeft, Plus, Quote, Trash2, Edit3, MoreHorizontal, Copy, Check, Download } from 'lucide-react';
+import { ArrowLeft, Plus, Quote, Trash2, Edit3, MoreHorizontal, Copy, Download, Search, X } from 'lucide-react';
 import { formatQuoteForCopy, useCopyQuote } from '@haveabreak/card/utils/copyQuote';
+import { openCardSearch } from '@haveabreak/card/utils/searchBus';
 import ExportCardsModal from './ExportCardsModal';
 import {
   DropdownMenu,
@@ -39,11 +40,13 @@ export default function BookDetail({ onAddQuote, onEditQuote, onDeleteQuote, onQ
   const t = useTranslations();
   const locale = useLocale();
   const router = useRouter();
-  const { copiedId, copyQuote } = useCopyQuote({
+  const { copyQuote } = useCopyQuote({
     copied: t('common.copied'),
     copyFailed: t('common.copyFailed'),
   });
   const [exportTargetCard, setExportTargetCard] = useState<QuoteWithBook | null>(null);
+  const [inBookSearchOpen, setInBookSearchOpen] = useState(false);
+  const [inBookQuery, setInBookQuery] = useState('');
 
   const currentBookId = bookId || selectedBookId;
   const book = books.find((b) => b.id === currentBookId);
@@ -73,6 +76,16 @@ export default function BookDetail({ onAddQuote, onEditQuote, onDeleteQuote, onQ
     ...q,
     book,
   }));
+
+  const trimmedInBookQuery = inBookQuery.trim().toLowerCase();
+  const visibleQuotes = trimmedInBookQuery
+    ? quotes.filter(
+        (q) =>
+          q.content.toLowerCase().includes(trimmedInBookQuery) ||
+          (q.chapter && q.chapter.toLowerCase().includes(trimmedInBookQuery)) ||
+          (q.page && q.page.toLowerCase().includes(trimmedInBookQuery)),
+      )
+    : quotes;
 
   const handleDeleteBook = () => {
     if (confirm(t('card.confirmDeleteBook', { defaultValue: 'Are you sure you want to delete this book and all its quotes?' }))) {
@@ -158,40 +171,96 @@ export default function BookDetail({ onAddQuote, onEditQuote, onDeleteQuote, onQ
       </div>
 
       <div className="space-y-6">
-        <h3 className="text-xl font-bold text-fg-primary font-display flex items-center gap-2 px-2">
-          <Quote className="w-5 h-5 text-accent rotate-180" />
-          {t('card.quotes', { defaultValue: 'Quotes' })} ({quotes.length})
-        </h3>
+        <div className="flex items-center justify-between gap-3 px-2 flex-wrap">
+          <h3 className="text-xl font-bold text-fg-primary font-display flex items-center gap-2">
+            <Quote className="w-5 h-5 text-accent rotate-180" />
+            {t('card.quotes', { defaultValue: 'Quotes' })} ({quotes.length})
+          </h3>
+
+          {quotes.length > 0 && (
+            <div className="flex items-center gap-2">
+              {inBookSearchOpen ? (
+                <div className="flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-full bg-bg-base shadow-inset-sm border border-white/[0.05]">
+                  <Search className="w-3.5 h-3.5 text-accent shrink-0" />
+                  <input
+                    type="text"
+                    autoFocus
+                    value={inBookQuery}
+                    onChange={(e) => setInBookQuery(e.target.value)}
+                    placeholder={t('card.searchInBookShort', {
+                      defaultValue: 'Filter in book...',
+                    })}
+                    className="w-32 sm:w-44 bg-transparent text-xs text-fg-primary placeholder:text-fg-muted/60 outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openCardSearch({
+                        bookId: book.id,
+                        initialQuery: inBookQuery,
+                      })
+                    }
+                    title={t('card.searchTooltip', { defaultValue: 'Global Search' })}
+                    className="px-2 py-0.5 rounded-full bg-white/[0.05] hover:bg-accent/20 text-[10px] text-fg-muted hover:text-fg-primary transition-colors cursor-pointer shrink-0"
+                  >
+                    ⌘K
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInBookQuery('');
+                      setInBookSearchOpen(false);
+                    }}
+                    aria-label="Close filter"
+                    className="w-5 h-5 rounded-full hover:bg-white/[0.08] flex items-center justify-center text-fg-muted hover:text-fg-primary cursor-pointer shrink-0"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setInBookSearchOpen(true)}
+                  aria-label={t('card.searchInBookShort', {
+                    defaultValue: 'Search in book',
+                  })}
+                  title={t('card.searchInBookShort', {
+                    defaultValue: 'Search in book',
+                  })}
+                  className="w-9 h-9 rounded-full neumorphic-button flex items-center justify-center text-fg-muted hover:text-fg-primary transition-all cursor-pointer"
+                >
+                  <Search className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
 
         {quotes.length === 0 ? (
           <div className="p-8 rounded-[32px] bg-bg-base shadow-inset text-center italic text-fg-muted">
             {t('card.noQuotesInBook', { defaultValue: 'No quotes for this book yet. Add your first one!' })}
           </div>
+        ) : visibleQuotes.length === 0 ? (
+          <div className="p-8 rounded-[32px] bg-bg-base shadow-inset text-center text-sm text-fg-muted space-y-2">
+            <p>{t('card.searchNoMatchTitle', { defaultValue: 'No matching quotes in this book' })}</p>
+            <button
+              type="button"
+              onClick={() => openCardSearch({ initialQuery: inBookQuery })}
+              className="text-xs font-semibold text-accent hover:underline cursor-pointer"
+            >
+              {t('card.searchSwitchGlobal', { defaultValue: 'Search across all books' })}
+            </button>
+          </div>
         ) : (
           <div className="grid gap-6">
-            {quotes.map((quote) => (
+            {visibleQuotes.map((quote) => (
               <ContextMenu key={quote.id}>
                 <ContextMenuTrigger>
                   <div
                     onClick={() => onQuoteClick?.(quote)}
                     className={`relative bg-bg-base p-6 rounded-[24px] shadow-extruded-sm group transition-all duration-300 ${onQuoteClick ? 'cursor-pointer hover:scale-[1.01] hover:shadow-extruded active:scale-[0.99]' : ''}`}
                   >
-                    <p className="text-fg-primary leading-relaxed mb-4 text-left text-balance group-hover:text-accent transition-colors font-body pr-8">&quot;{quote.content}&quot;</p>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void copyQuote(quote.id, formatQuoteForCopy(quote.content, book, locale));
-                      }}
-                      aria-label={t('card.copyQuote')}
-                      title={t('card.copyQuote')}
-                      className={`absolute top-4 right-4 w-8 h-8 rounded-full bg-bg-base shadow-extruded-sm active:shadow-inset flex items-center justify-center transition-all active:scale-95 cursor-pointer focus-visible:opacity-100 ${copiedId === quote.id
-                          ? 'opacity-100 text-accent'
-                          : 'opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-60 text-fg-muted hover:text-fg-primary'
-                        }`}
-                    >
-                      {copiedId === quote.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    </button>
+                    <p className="text-fg-primary leading-relaxed mb-4 text-left text-balance group-hover:text-accent transition-colors font-body">&quot;{quote.content}&quot;</p>
                     <div className="flex items-center justify-between">
                       <QuoteMetadata chapter={quote.chapter} page={quote.page} />
                     </div>
@@ -199,7 +268,15 @@ export default function BookDetail({ onAddQuote, onEditQuote, onDeleteQuote, onQ
                 </ContextMenuTrigger>
                 <ContextMenuContent className="w-48">
                   <ContextMenuItem
-                    onClick={() => void copyQuote(quote.id, formatQuoteForCopy(quote.content, book, locale))}
+                    onClick={() =>
+                      void copyQuote(
+                        quote.id,
+                        formatQuoteForCopy(quote.content, book, locale, {
+                          chapter: quote.chapter,
+                          page: quote.page,
+                        }),
+                      )
+                    }
                     className="gap-2"
                   >
                     <Copy className="w-4 h-4" />

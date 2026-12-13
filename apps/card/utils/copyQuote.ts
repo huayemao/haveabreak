@@ -36,18 +36,55 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
   }
 }
 
-/** Formats a quote with a short attribution line for pasting elsewhere. */
+function formatPageForLocale(rawPage: string, locale: string): string {
+  const p = rawPage.trim();
+  if (!p) return '';
+  // Respect user-entered prefixes/suffixes if already formatted
+  if (/[页頁쪽pP.]|page|pagina|página|seite|стр/i.test(p)) {
+    return p;
+  }
+  if (/^zh/i.test(locale)) return `第${p}页`;
+  if (/^ja/i.test(locale)) return `${p}ページ`;
+  if (/^ko/i.test(locale)) return `${p}쪽`;
+  if (/^ru/i.test(locale)) return `стр. ${p}`;
+  return `p. ${p}`;
+}
+
+/** Formats a quote with book attribution plus optional chapter and page location. */
 export function formatQuoteForCopy(
   content: string,
   book: { title?: string; author?: string } | undefined,
   locale: string,
+  location?: { chapter?: string; page?: string },
 ): string {
   const text = content.trim();
-  if (!book?.title) return text;
+  const chapter = location?.chapter?.trim() || '';
+  const pageFormatted = location?.page ? formatPageForLocale(location.page, locale) : '';
   const isCjk = /^(zh|ja)/.test(locale);
-  const attribution = isCjk
-    ? `——${book.author ? `${book.author}` : ''}《${book.title}》`
-    : `— ${book.author ? `${book.author}, ` : ''}${book.title}`;
+  const isKo = /^ko/.test(locale);
+
+  const locJoiner = isCjk || isKo ? ' · ' : ', ';
+  const locText = [chapter, pageFormatted].filter(Boolean).join(locJoiner);
+
+  if (!book?.title) {
+    if (!locText) return text;
+    return isCjk ? `${text}\n\n——（${locText}）` : `${text}\n\n— (${locText})`;
+  }
+
+  if (isCjk) {
+    const locSuffix = locText ? `（${locText}）` : '';
+    const attribution = `——${book.author ? `${book.author}` : ''}《${book.title}》${locSuffix}`;
+    return `${text}\n\n${attribution}`;
+  }
+
+  if (isKo) {
+    const locSuffix = locText ? ` (${locText})` : '';
+    const attribution = `— ${book.author ? `${book.author}, ` : ''}《${book.title}》${locSuffix}`;
+    return `${text}\n\n${attribution}`;
+  }
+
+  const locSuffix = locText ? ` (${locText})` : '';
+  const attribution = `— ${book.author ? `${book.author}, ` : ''}${book.title}${locSuffix}`;
   return `${text}\n\n${attribution}`;
 }
 

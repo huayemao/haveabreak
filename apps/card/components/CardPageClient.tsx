@@ -17,8 +17,10 @@ import {
   Copy,
   Check,
   Download,
+  Search,
 } from 'lucide-react';
 import { formatQuoteForCopy, useCopyQuote } from '@haveabreak/card/utils/copyQuote';
+import { openCardSearch } from '@haveabreak/card/utils/searchBus';
 import ExportCardsModal from './ExportCardsModal';
 import { Link, useRouter } from '@/i18n/routing';
 import { checkIsTauriMobile, cn, isTauriBuild } from '@/lib/utils';
@@ -199,7 +201,18 @@ export default function CardPageClient() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            data-no-pull
+            onClick={() => openCardSearch()}
+            aria-label={t('card.searchTooltip', { defaultValue: 'Search (⌘K)' })}
+            title={t('card.searchTooltip', { defaultValue: 'Search (⌘K)' })}
+            className="w-9 h-9 rounded-full neumorphic-button text-fg-muted hover:text-fg-primary flex items-center justify-center transition-all cursor-pointer"
+          >
+            <Search className="w-4 h-4" />
+          </button>
+
           {!isTauriMobile && (
             <button
               type="button"
@@ -252,7 +265,10 @@ export default function CardPageClient() {
                     if (!activeQuote) return;
                     void copyQuote(
                       activeQuote.id,
-                      formatQuoteForCopy(activeQuote.content, activeQuote.book, locale),
+                      formatQuoteForCopy(activeQuote.content, activeQuote.book, locale, {
+                        chapter: activeQuote.chapter,
+                        page: activeQuote.page,
+                      }),
                     );
                   }}
                   disabled={!activeQuote}
